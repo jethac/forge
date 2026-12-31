@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 278 76" width="278" height="76" role="img" aria-labelledby="forge-logo-dark-title">
+  <title id="forge-logo-dark-title">Forge</title>
+  <g transform="translate(6 6)">
+    <polygon points="12.8,8 56,8 49.5,21 25.8,21" fill="#F5F2EB"/>
+    <polygon points="10,10.8 23,23.8 23,56 10,56" fill="#F5F2EB"/>
+    <polygon points="27,25 50,25 44,37 27,37" fill="#FF6328"/>
+  </g>
+  <g fill="#F5F2EB" fill-rule="evenodd">
+    <path transform="translate(82 20)" d="M0 0 H24 V6.4 H6.8 V14.6 H21 V21 H6.8 V36 H0 Z"/>
+    <path transform="translate(113.5 20)" d="M17 0 C27.2 0 34 7.0 34 18 C34 29.0 27.2 36 17 36 C6.8 36 0 29.0 0 18 C0 7.0 6.8 0 17 0 Z M17 6.2 C10.6 6.2 6.9 10.6 6.9 18 C6.9 25.4 10.6 29.8 17 29.8 C23.4 29.8 27.1 25.4 27.1 18 C27.1 10.6 23.4 6.2 17 6.2 Z"/>
+    <path transform="translate(156.5 20)" d="M0 0 H15.5 C23.0 0 27.5 4.2 27.5 10.8 C27.5 16.0 24.4 19.6 19.3 20.9 L28.2 36 H20.4 L12.4 21.8 H6.8 V36 H0 Z M6.8 6.2 V15.8 H14.8 C18.8 15.8 20.7 13.9 20.7 11.0 C20.7 8.1 18.8 6.2 14.8 6.2 Z"/>
+    <path transform="translate(193.5 20)" d="M17.2 0 C25.6 0 31.2 4.4 32.8 11.4 H25.7 C24.4 8.0 21.4 6.2 17.2 6.2 C10.8 6.2 6.9 10.6 6.9 18 C6.9 25.4 10.8 29.8 17.5 29.8 C22.9 29.8 26.2 26.8 26.8 22.0 H17.6 V16.0 H33.4 V36 H27.8 L27.2 31.3 C24.8 34.4 21.1 36 16.4 36 C6.5 36 0 29.0 0 18 C0 7.0 6.8 0 17.2 0 Z"/>
+    <path transform="translate(237 20)" d="M0 0 H24.5 V6.4 H6.8 V14.6 H22 V21 H6.8 V29.6 H25 V36 H0 Z"/>
+  </g>
+</svg>

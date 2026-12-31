@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="forge-mark-title">
+  <title id="forge-mark-title">Forge</title>
+  <rect x="2" y="2" width="60" height="60" rx="13" fill="#171714" stroke="#34342E" stroke-width="1.5"/>
+  <g transform="translate(32 32) scale(0.76) translate(-32.5 -32)">
+    <polygon points="12.8,8 56,8 49.5,21 25.8,21" fill="#F5F2EB"/>
+    <polygon points="10,10.8 23,23.8 23,56 10,56" fill="#F5F2EB"/>
+    <polygon points="27,25 50,25 44,37 27,37" fill="#FF5A1F"/>
+  </g>
+</svg>
