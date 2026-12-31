@@ -7,13 +7,13 @@
 </picture>
 
 **A studio workbench for game-development and authoring tools.**<br>
-Docking shell, viewports, durable storage and an in-app Guide, shared across React and Slint.
+Docking shell, viewports and durable storage for React and Slint, with an in-app Guide for Slint apps.
 
-[![npm](https://img.shields.io/badge/npm-%40jethac%2Fforge-171714?style=flat-square)](package.json)
+[![npm: install by git commit](https://img.shields.io/badge/npm-install%20by%20git%20commit-171714?style=flat-square)](docs/adoption.md#pin-the-dependency)
 [![React 19](https://img.shields.io/badge/React-19-171714?style=flat-square)](packages/ui)
 [![Slint](https://img.shields.io/badge/Slint-desktop-171714?style=flat-square)](crates/tools-frontend-slint/README.md)
 [![FlatBuffers](https://img.shields.io/badge/wire-FlatBuffers-171714?style=flat-square)](docs/protocol.md)
-[![Guide Kit](https://img.shields.io/badge/Guide%20Kit-%2389-E84E14?style=flat-square)](#guide-kit)
+[![Guide Kit](https://img.shields.io/badge/Guide%20Kit-Slint-E84E14?style=flat-square)](#guide-kit)
 
 [Packages](#packages) · [Guide Kit](#guide-kit) · [Quickstart](#quickstart) · [Agent guide](#for-ai-coding-agents) · [Docs](#docs-map) · [Migrating from jethaforge](docs/migration-from-jethaforge.md)
 
@@ -41,7 +41,7 @@ flowchart TB
   Domain --> Workers["Application engines and workers"]
   Workers --> Viewport["Shared viewports + application scene descriptors"]
   Viewport --> UI
-  Guide["Guide Kit (manifest + anchors)"] -.-> UI
+  Guide["Guide Kit (Slint shell: manifest + anchors)"] -.-> UI
 ```
 
 React and Slint present committed state and controls. Viewports own generic rendering, camera and picking lifecycle outside the UI framework's render cycle; applications publish domain-derived geometry. The store receives validated opaque snapshot bytes and typed semantic identities and never interprets application documents. The shared/application boundary is in [ownership](docs/ownership.md); implemented scope and evidence are in [status](docs/status.md).
@@ -66,6 +66,8 @@ React and Slint present committed state and controls. Viewports own generic rend
 ## Guide Kit
 
 An in-app guide for desktop tools built on `jethac-forge-slint`: onboarding, learn-by-doing tours and contextual help, all **declared in one manifest** and checked by tests. It lives in [`src/guide/`](crates/tools-frontend-slint/src/guide) (engine), [`ui/guide.slint`](crates/tools-frontend-slint/ui/guide.slint) (components) and [`schemas/guide/guide-manifest.schema.json`](schemas/guide/guide-manifest.schema.json) (format, JSON Schema 2020-12).
+
+The Guide Kit in this repository is **Slint only**; `@jethac/forge` has no guide components for React. The React port is a separate MIT package, [`@jethac/onboarding`](https://github.com/jethac/onboarding), which reads the same manifest format.
 
 | Capability | What it does |
 | --- | --- |
@@ -100,7 +102,7 @@ Wiring it up is one call per window. The shell then feeds the guide by itself: e
 ```rust
 jethac_forge_slint::guide_window!(AppWindow);
 
-// After set_commands and install_dock:
+// Before or after set_commands; attach_dock needs the dock from install_dock:
 let guide = jethac_forge_slint::install_guide(&window, "main", manifest, Some(store));
 guide.attach_dock("main", &dock);                 // role layouts, hidden tabs, practice restore
 guide.add_role_layout("review", review_layout()); // a role's layout_id
@@ -120,6 +122,8 @@ A tour with `practice_allowed` always runs in practice mode, whichever button st
 
 ### Slint (desktop)
 
+Slint apps need **Rust 1.96 or newer**, the `rust-version` of `jethac-forge-slint` and of the Slint fork it uses. The examples declare 1.95 but depend on that crate, so they need 1.96 too; the root workspace's 1.85 covers only the crates that don't use Slint.
+
 `Cargo.toml` of your app. Give it **its own Cargo workspace** (see [traps](#for-ai-coding-agents)):
 
 ```toml
@@ -131,25 +135,31 @@ slint = { git = "https://github.com/jethac/slint.git", rev = "c71810beba575bad15
 slint-build = { git = "https://github.com/jethac/slint.git", rev = "c71810beba575bad15db040268a73f45c2323c57" }
 ```
 
-`build.rs`:
+`build.rs` (the same file as [`examples/slint-shell/build.rs`](examples/slint-shell/build.rs)):
 
 ```rust
 fn main() {
-    // Registered by jethac-forge-slint's build script (`links = "jethac_forge_slint"`).
+    // Registered by jethac-forge-slint's build script (`links`).
     let ui = std::path::PathBuf::from(
-        std::env::var_os("DEP_JETHAC_FORGE_SLINT_UI").expect("jethac-forge-slint exports its Slint library"),
+        std::env::var_os("DEP_JETHAC_FORGE_SLINT_UI")
+            .expect("jethac-forge-slint exports its Slint library"),
     );
     let config = slint_build::CompilerConfiguration::new()
-        .with_library_paths(std::collections::HashMap::from([("forge".to_string(), ui)]));
-    slint_build::compile_with_config("ui/app.slint", config).unwrap();
+        .with_library_paths(std::collections::HashMap::from([("forge".to_string(), ui)]))
+        .with_style("fluent".into())
+        // The tests find controls by their accessible names.
+        .with_debug_info(true);
+    slint_build::compile_with_config("ui/app.slint", config).expect("compile the example UI");
 }
 ```
 
-`ui/app.slint` (the root file must export the globals the Rust side drives; `export *` would also export components that can't be roots):
+The debug info is what lets tests find controls by their accessible names (`ElementHandle`); without it those lookups find nothing.
+
+`ui/app.slint` (export the globals, structs and enums the Rust side drives by name, with this list. `export * from "@forge"` builds, but it warns about every component that isn't a window and generates `WorkspaceShell` as a second window type, which adds about 70% to this app's generated code):
 
 ```slint
 import { WorkspaceShell, Panel, Label, GuideAnchor } from "@forge";
-export { Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame, GuideEmptyKind, GuideEmptyStateView, GuideStepKind, GuideCardSide, GuideShortcut, GuideRoleOption, GuideChecklistItem, GuideTourSummary, GuideTopicItem, GuideHelpTask, GuideBeaconView, GuideSpotlightView, ShellGuide } from "@forge";
+export { EditorMark, MarkStyle, Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame, GuideEmptyKind, GuideEmptyStateView, GuideStepKind, GuideCardSide, GuideShortcut, GuideRoleOption, GuideChecklistItem, GuideTourSummary, GuideTopicItem, GuideHelpTask, GuideBeaconView, GuideSpotlightView, ShellGuide } from "@forge";
 
 export component AppWindow inherits WorkspaceShell {
     title-text: "My tool";
@@ -197,6 +207,12 @@ export function Workbench() {
 }
 ```
 
+Give the shell a definite size in the page's CSS, as in [`examples/workbench/index.html`](examples/workbench/index.html). The dock measures its surface and fills it, so in a page sized by its content it stays at 1200×720:
+
+```css
+html, body, #root { height: 100%; margin: 0; }
+```
+
 Registrations and adapters come from the consuming application. Register each editor as a stable panel ID; mark viewports `viewport: true` for tap-Space maximize and hold-Space hotbox. Menus, palette and hotbox resolve the same action callbacks. Wrap apps with auth screens or body-portaled dialogs in `ThemeProvider` and pass the same `theme` (and CSP `nonce`) to it and `WorkspaceShell`. A runnable composition is [`examples/workbench`](examples/workbench/README.md). Consume an immutable Git commit in both npm and Cargo, per [adoption](docs/adoption.md).
 
 ## For AI coding agents
@@ -207,7 +223,7 @@ Facts below are checked against the tree; trust them over memory, and run the co
 
 | Path | Role |
 | --- | --- |
-| `packages/*` | npm workspaces: `ui`, `viewports`, `contracts`, `runtime-contracts`, `client`, `host`, `workers`, `documents`, `artifact-contracts`, `geometry-contracts` |
+| `packages/*` | Sources of the one npm package, `@jethac/forge`. Private npm workspaces: `ui`, `host`, `contracts`, `runtime-contracts`, `artifact-contracts`, `geometry-contracts`. Directories without a `package.json`: `viewports` and `client` (TypeScript, built into `/viewports` and `/client`), `workers` and `documents` (Python packages, shipped as source files) |
 | `crates/tools-frontend-*` | Rust crates (packages named `jethac-forge-*`). **Directory names are frozen**; do not rename |
 | `crates/tools-frontend-slint` | **Separate Cargo workspace** (Slint, Skia, wgpu). Not a member of the root `Cargo.toml` |
 | `examples/slint-*` | Built inside the Slint workspace, not the root one |
@@ -248,9 +264,9 @@ Real-input IME/NVDA checks run on Windows only; see [`tools/ui-harness/README.md
 | Rust packages | `jethac-forge-*` (library names `jethac_forge_*`) |
 | Slint library alias / path name | `@forge` / `"forge"` in `with_library_paths` |
 | Build-script env var | `DEP_JETHAC_FORGE_SLINT_UI` (from `links = "jethac_forge_slint"`) |
-| **Retained legacy names (do not rename)** | `crates/tools-frontend-*` dirs; FlatBuffers namespaces `tools-frontend/*/v1`; Python packages `tools_frontend_*`; Tauri plugin `tools-frontend-host` and its capability and storage prefix; env vars `TOOLS_FRONTEND_WORKER_PACKAGE`, `TOOLS_FRONTEND_PYTHON`, `TOOLS_FRONTEND_FIXTURE_TRACE`; private workspaces `@tools-frontend/*` |
+| **Retained legacy names (do not rename)** | `crates/tools-frontend-*` dirs; FlatBuffers namespaces `tools-frontend/*/v1`; Python packages `tools_frontend_*`; Tauri plugin `tools-frontend-host`, its permission `tools-frontend-host:default` and its storage prefix `tools-frontend-host:`; React CSS classes `atelier-*` and variables `--atelier-*`; browser storage keys `tools-frontend:settings:<appId>:v<version>` and `tools-frontend:operation-journal:v1:*`; env vars `TOOLS_FRONTEND_WORKER_PACKAGE`, `TOOLS_FRONTEND_PYTHON`, `TOOLS_FRONTEND_FIXTURE_TRACE`; private workspaces `@tools-frontend/*` and `@jethac/tools-frontend-host` (never import them) |
 
-Renaming a retained name breaks binary compatibility or SHA-256-pinned release manifests. Full mapping with upgrade diffs: [`docs/migration-from-jethaforge.md`](docs/migration-from-jethaforge.md).
+Renaming a retained name breaks binary compatibility, SHA-256-pinned release manifests, what users have saved in the browser, or the styles and capabilities of consuming apps. Full mapping with upgrade diffs: [`docs/migration-from-jethaforge.md`](docs/migration-from-jethaforge.md).
 
 ### Invariants and traps
 

@@ -33,7 +33,7 @@ jethac-forge-geometry = { git = "https://github.com/jethac/forge.git", rev = "FU
 jethac-forge-store = { git = "https://github.com/jethac/forge.git", rev = "FULL_COMMIT_SHA" }
 ```
 
-Include only the crates the app needs. Commit the consumer's npm and Cargo lockfiles. Git access must already permit reading the repository. The npm Git dependency runs `prepare` to build its ESM/declaration outputs, using the package's Node tooling baseline. A local `file:` dependency is useful during coordinated changes; verify a pinned installed dependency before release.
+Include only the crates the app needs. Commit the consumer's npm and Cargo lockfiles. The repository is public, so installing it needs no credentials. The npm Git dependency runs `prepare` to build its ESM/declaration outputs, using the package's Node tooling baseline. A local `file:` dependency is useful during coordinated changes; verify a pinned installed dependency before release.
 
 ## Register the workbench
 
@@ -64,7 +64,7 @@ Install the shared plugin in the application's Tauri builder:
 
 ```rust
 tauri::Builder::default()
-    .plugin(tools_frontend_host_tauri::init())
+    .plugin(jethac_forge_host_tauri::init())
 ```
 
 The app capability must permit the plugin for both initial and generated windows:
