@@ -288,4 +288,14 @@ Renaming a retained name breaks binary compatibility or SHA-256-pinned release m
 
 ## License
 
-Rust crates are MIT (see each `Cargo.toml`). Slint is used under the Slint Royalty-free licence; Inter is SIL OFL 1.1. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Forge's own code is [MIT](LICENSE), copyright 2026 jethac. That covers the npm packages, the Rust crates, the Python packages and the examples.
+
+**MIT on Forge does not relicense Slint.** `jethac-forge-slint`, and every application built with it, links the Slint toolkit from the [jethac/slint](https://github.com/jethac/slint) fork, which stays under Slint's own terms: GPLv3, the Slint Royalty-free licence 2.0, or a commercial licence, at your choice. This repository uses the Royalty-free licence. If your application does too:
+
+- keep the `AboutSlint` credit reachable from a top-level menu (the shell's About dialog shows it);
+- ship desktop, mobile or web applications only; embedded systems are excluded;
+- don't expose Slint's API to your users.
+
+Under GPLv3 the application as a whole has to meet the GPL's terms when you distribute it. The packages that don't use Slint have no such condition.
+
+Bundled files keep their own licences: Inter (SIL OFL 1.1), Lucide icons (ISC, with parts from Feather under MIT) and the FlatBuffers reflection schema (Apache 2.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

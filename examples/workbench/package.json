@@ -1,6 +1,7 @@
 {
   "name": "example-workbench",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Reference workbench application for the shared tools frontend stack",

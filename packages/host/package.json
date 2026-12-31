@@ -1,1 +1,1 @@
-{"name":"@jethac/tools-frontend-host","version":"0.1.0","private":true,"type":"module","exports":"./src/index.ts"}
+{"name":"@jethac/tools-frontend-host","version":"0.1.0","license":"MIT","private":true,"type":"module","exports":"./src/index.ts"}

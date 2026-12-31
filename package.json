@@ -1,6 +1,7 @@
 {
   "name": "@jethac/forge",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Shared workbench UI and FlatBuffers application contracts",
   "type": "module",
   "repository": {
@@ -21,6 +22,7 @@
     "packages/workers/python/**/*.py",
     "packages/workers/python/**/*.json",
     "README.md",
+    "THIRD_PARTY_NOTICES.md",
     "docs",
     "packages/artifact-contracts/python/**/*.py",
     "packages/artifact-contracts/python/**/*.json",

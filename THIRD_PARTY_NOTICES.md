@@ -4,6 +4,9 @@ Licences of third-party software and assets distributed in this repository or
 linked into its build outputs, beyond ordinary package-manager dependencies
 (which carry their own licence metadata).
 
+Forge's own code is MIT; see [LICENSE](LICENSE). That licence does not cover, and
+does not relicense, anything listed here.
+
 ## Slint (Rust crate `jethac-forge-slint` and applications built with it)
 
 `crates/tools-frontend-slint` and everything built on it (for example
@@ -40,3 +43,10 @@ file is unmodified, so the Reserved Font Name terms don't apply.
 `crates/tools-frontend-slint/ui/icons/*.svg` are generated from
 `lucide-react` 1.41.0 (the version `packages/ui` uses) under the **ISC
 licence**; see [`crates/tools-frontend-slint/ui/icons/LICENSE`](crates/tools-frontend-slint/ui/icons/LICENSE).
+
+## FlatBuffers reflection schema
+
+[`scripts/contracts/vendor/reflection.fbs`](scripts/contracts/vendor/reflection.fbs)
+is copied from [google/flatbuffers](https://github.com/google/flatbuffers)
+(`reflection/reflection.fbs`), under the **Apache License 2.0**. The text is in
+[`scripts/contracts/vendor/LICENSE-flatbuffers.txt`](scripts/contracts/vendor/LICENSE-flatbuffers.txt).

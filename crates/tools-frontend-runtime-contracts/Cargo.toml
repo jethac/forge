@@ -3,6 +3,7 @@ name = "jethac-forge-runtime-contracts"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license = "MIT"
 
 [dependencies]
 jethac-forge-contracts = { path = "../tools-frontend-contracts" }

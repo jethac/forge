@@ -3,6 +3,7 @@ name = "jethac-forge-geometry"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license = "MIT"
 
 [lib]
 name = "jethac_forge_geometry"

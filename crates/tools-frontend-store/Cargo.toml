@@ -3,6 +3,7 @@ name = "jethac-forge-store"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license = "MIT"
 
 [dependencies]
 rusqlite = { version = "=0.40.2", features = ["bundled"] }

@@ -3,6 +3,7 @@ name = "jethac-forge-artifact-contracts"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license = "MIT"
 
 [lib]
 name = "jethac_forge_artifact_contracts"
