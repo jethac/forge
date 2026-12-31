@@ -6,7 +6,8 @@ app's own docs and correct it once the app's fixture and capture commands exist.
 has its own profile, [stack-profile-react.md](stack-profile-react.md).
 
 Derived from `github.com/jethac/forge` at commit `5b685c38ce1d761b8d6339ce84906b6e3d58c927`
-(2026-12-31). Every name, path, flag and pin below was copied from that commit. Re-check against
+(2026-12-31), plus the fixture, capture and tour additions for issues #3, #4 and #5 (sections 3, 4,
+5 and 7). Every name, path, flag and pin below was copied from the repo. Re-check against
 the repo when Forge changes: the pins, the root export list and the manifest schema move together.
 Items marked **unverified** could not be confirmed from the repo. Paths are relative to the repo
 root; "the crate" is `crates/tools-frontend-slint` (package `jethac-forge-slint`).
@@ -45,7 +46,9 @@ png = "0.18"   # only for writing screenshots
 slint-build = { git = "https://github.com/jethac/slint.git", rev = "c71810beba575bad15db040268a73f45c2323c57" }
 
 [dev-dependencies]
-# Launches the real windows without a display, and renders them in software.
+# Fixture launches, captures and unattended tours without a display.
+jethac-forge-slint = { git = "https://github.com/jethac/forge", rev = "<commit>", features = ["testing"] }
+# Only if your tests call Slint's testing backend themselves.
 i-slint-backend-testing = { git = "https://github.com/jethac/slint.git", rev = "c71810beba575bad15db040268a73f45c2323c57", features = ["internal", "renderer-skia"] }
 ```
 
@@ -185,44 +188,72 @@ Rust-side helpers: `Commands`/`Action`/`Menu`/`MenuItem`, `toasts`, `settings`, 
 
 ## 3. Fixture mode
 
-**Not provided - app builds it.** The library has no `--fixture` flag or state registry. Closest:
+**Provided:** `jethac_forge_slint::fixture`. The app registers its states; the crate gives each launch
+a new temporary data directory, a fixed time and a seed, and parses the flags.
 
-- `examples/slint-shell/src/main.rs`: hand-rolled flags `--dark`, `--data-dir <dir>` (an empty
-  directory is a fresh launch: settings, layouts and guide progress live there), `--guide-mode
-  <spotlight|practice|help|hub|welcome|checklist>`, `--screenshot <file.png>`.
-- `examples/slint-shell/src/lib.rs`: `App::new(gpu: Option<GpuContext>, data_dir, dark)` holds a
-  synthetic `Project`; states are reached by running catalogue actions (`library.disconnect`,
-  `file.new`, `access.view-only`) or setting window properties, as `tests/guide_render.rs` does
-  for the four empty states.
+| Piece | What it does |
+|---|---|
+| `FixtureRegistry<A>` | `.state(name, description, \|app, env\| -> Result<(), String>)`; `.at(time)` and `.seed(n)` change the defaults. The first state is the default one |
+| `FixtureEnv` | `data_dir()`, `clock()`, `now()` (2026-01-15 09:41 UTC), `seed()`, `rng()`. The directory is removed when the launch is dropped |
+| `FixtureCommand::parse(args)` | `--list-states`, `--fixture --state <name>`; returns the remaining arguments. `--state` without `--fixture` is an error |
+| `FixtureApp` | Trait on the app struct: `windows()`, and `guide()` / `commands()` if it has them |
 
-Build `--fixture --state <name>` on that shape: parse it in `main.rs`, load the synthetic cast
-into the app struct, use a fresh temp `--data-dir`, apply the named state.
+The app must do two things itself: open in `env.data_dir()`, and read the time from `env.clock()`
+(`Clock::System` in a normal launch) and randomness from `env.rng()`. Nothing intercepts
+`SystemTime::now()`.
+
+Copy `examples/slint-shell/src/fixtures.rs` (the registry, and `open(env, gpu, dark)` shared by the
+binary, the tests and the capture command) and the top of `main` in `src/main.rs`. Its states:
+`fresh`, `library/populated`, `library/empty-not-configured`, `library/empty-no-data`,
+`library/empty-filtered`, `inspector/empty-view-only`, `library/dense`.
+
+From `crates/tools-frontend-slint`:
+
+```sh
+cargo run -p slint-shell-example -- --list-states
+cargo run -p slint-shell-example -- --fixture --state library/dense          # add --dark, --screenshot out.png
+xvfb-run -a env SLINT_WGPU_CPU=1 VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
+  cargo run -p slint-shell-example -- --fixture --state library/dense --screenshot out.png   # no display or GPU
+```
 
 ## 4. Capture
 
-**No one-command capture of all states is provided - app builds it.** The pieces that exist:
-
-| Piece | Where | Notes |
-|---|---|---|
-| `window.window().take_snapshot()` then `png` encode | `examples/slint-shell/src/main.rs` (`--screenshot`, fired from a 1500 ms `slint::Timer`) | Real window: `GpuContext::new` picks a hardware adapter, so it needs a GPU and a display |
-| The same call under the testing backend with `renderer_name: Some("skia")` | `examples/slint-shell/tests/guide_render.rs` + `tests/support/mod.rs` | No display or GPU. Launch with `App::new(None, ..)`: viewports are not drawn |
-| Size and themes | `launch(width, height)` sets a `LogicalSize`; the renders use 1280x800, light and dark | Smallest supported shell window: `MIN_SHELL_WIDTH` x `MIN_SHELL_HEIGHT` = 840x540. Scale factor under the testing backend: **unverified** (the parity harness forces `SLINT_SCALE_FACTOR=1`) |
-| Output | `env!("CARGO_TARGET_TMPDIR")/guide-renders/<name>-<light|dark>.png` | i.e. `target/tmp/guide-renders` of the Slint workspace |
-
-Commands that exist in the repo:
+**Provided:** `jethac_forge_slint::testing::capture` (crate feature `testing`). The app adds a small
+command; copy `examples/slint-shell/examples/capture.rs`. From `crates/tools-frontend-slint`, with
+no display and no GPU:
 
 ```sh
-cargo run --manifest-path crates/tools-frontend-slint/Cargo.toml -p slint-shell-example -- --dark --screenshot out.png
-cargo test --manifest-path crates/tools-frontend-slint/Cargo.toml -p slint-shell-example --test guide_render
+cargo run -p slint-shell-example --example capture -- --out target/capture
 ```
 
-For an app: write a `tests/capture.rs` copied from `guide_render.rs` that loops over the fixture
-states and themes, so `cargo test --test capture` is the capture command.
+| Flag | Default |
+|---|---|
+| `--out <dir>` | required; relative to the current directory |
+| `--state <name>`, `--theme <light\|dark>` (repeatable) | every state, both themes |
+| `--size <width>x<height>` (repeatable) | 1280x800 and 840x540 (`MIN_SHELL_WIDTH` x `MIN_SHELL_HEIGHT`) |
+| `--scale <factor>` | 1, whatever the machine's own scale is |
+| `--viewports <auto\|software\|placeholder>` | `auto` |
+
+- **Files:** the first size is `<state>-<theme>.png`, the others add `-<width>x<height>`; `/` in a
+  state name becomes `-`. The example's seven states make 28 files. A blank picture is an error.
+- **Viewports:** drawn by a software Vulkan adapter (Mesa's lavapipe; `mesa-vulkan-drivers` on Ubuntu)
+  and copied into the picture. Without one, `auto` shows a placeholder that names itself and the
+  reason, and `software` fails. The command prints which path it used
+  (`viewports: rendered by a software adapter, llvmpipe ...`).
+- **Software and hardware pictures aren't the same pixels.** Compare captures with captures from the
+  same adapter. With LLVM 15's llvmpipe, a grey stepped patch shows in the lower right of the
+  example's 3D view at 1280x800, in a normal window as well as in captures; hardware is **unverified**.
+- **CI:** the `Slint shell` job runs it with `--viewports software` and uploads the PNGs as the
+  `slint-shell-captures` artifact.
+
+`tests/guide_render.rs` still renders the guide surfaces to `target/tmp/guide-renders`.
 
 ## 5. Driving and testing
 
-Driver: Slint's testing backend (`i-slint-backend-testing`, features `internal`, `renderer-skia`),
-finding controls by accessible label. Copy `examples/slint-shell/tests/support/mod.rs`.
+Driver: `jethac_forge_slint::testing::Headless` (crate feature `testing`), which launches a fixture
+state on Slint's testing backend and finds controls by accessible label: `click`, `type_text`,
+`select`, `press`, `keys`, `find`, `wait`, `settle`, `snapshot`. `examples/slint-shell/tests/support/mod.rs`
+adds the example's own helpers to it. What it does underneath:
 
 ```rust
 slint::platform::set_platform(Box::new(TestingBackend::new(TestingBackendOptions {
@@ -230,7 +261,7 @@ slint::platform::set_platform(Box::new(TestingBackend::new(TestingBackendOptions
 }))).expect("one launch per test thread");
 ```
 
-| Need | Call (from `tests/support/mod.rs`) |
+| Need | Call |
 |---|---|
 | Find | `ElementHandle::find_by_accessible_label(&window, label)`; prefer roles `Button`, `Tab`, `TextInput`; skip zero-sized |
 | Click | `element.mock_single_click(PointerEventButton::Left)` |
@@ -249,8 +280,9 @@ xvfb-run -a cargo +stable test --workspace --locked        # env SLINT_WGPU_CPU=
 cargo +stable clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-CI installs `libfontconfig-dev libfreetype-dev libxkbcommon-dev mesa-vulkan-drivers xvfb`. The
-effect of `SLINT_WGPU_CPU` is **unverified** (set only in CI; no source reference in Forge).
+CI installs `libfontconfig-dev libfreetype-dev libxkbcommon-dev mesa-vulkan-drivers xvfb`.
+`SLINT_WGPU_CPU=1` lets Slint accept a CPU adapter for a real window; without it, a launch where
+lavapipe is the only adapter fails. Captures don't need it.
 For an app in its own repo: `cargo test --locked` in the app's workspace.
 
 Real-input checks, Windows only, interactive unlocked desktop: `tools/ui-harness`
@@ -348,7 +380,8 @@ Field rules: step `kind` is `info` | `action` | `check`; an `action` step needs 
 or `advance_on_event`; a `check` step needs `check_prompt`; `expected_event` is optional;
 `skip_if_unmounted` defaults to `true`; checklist `kind` is `try` | `learn` | `check` with
 `complete_on_action` | `complete_on_event` | `complete_on_panel`; a beacon with `action_id` needs
-`action_label`; `panels[].empty_states` overrides a kind per panel. Full examples:
+`action_label`; `panels[].empty_states` overrides a kind per panel. For unattended runs, all optional: a tour's
+`journey_id` and `start_state`, and an `action` step's `input` list (below). Full examples:
 `examples/slint-shell/guide-manifest.json`, `sample_manifest()` in the crate's `tests/guide.rs`.
 
 **Empty states.** `HonestEmptyState { panel-id: "objects"; kind: GuideEmptyKind.not-configured;
@@ -364,41 +397,73 @@ and version in `dir`. `reset_guide` removes only those keys.
 
 ```rust
 let env = CoverageEnv::from_live(&running.guide, &commands, APP_EVENTS);   // on a fresh launch
-let report = check_coverage(&guide_manifest(), &env);                       // assert report.errors is empty
+let wanted = CoverageRequirements::new()
+    .journeys(JOURNEYS)                                                     // each needs a tour
+    .surface("objects", [EmptyStateKind::NoDataYet, EmptyStateKind::FilteredEmpty])
+    .fixture_states(fixtures::registry().names());
+let report = check_coverage_with(&guide_manifest(), &env, &wanted);         // assert report.errors is empty
 ```
 
-`check_coverage` fails on: invalid manifest, `MissingAnchor`, `MissingAction`, `MissingPanel`,
-`MissingLayout`, `MissingEvent` (nothing records it), `MissingRef`, and
-`FirstStepNotVisibleOnFreshLaunch`. Run it at 1280x800 and 840x540. Two tour runners exist:
+`check_coverage(&manifest, &env)` fails on: invalid manifest, `MissingAnchor`, `MissingAction`,
+`MissingPanel`, `MissingLayout`, `MissingEvent` (nothing records it), `MissingRef`, and
+`FirstStepNotVisibleOnFreshLaunch`. `check_coverage_with` adds `MissingTourForJourney`,
+`MissingEmptyState` (the panel has no entry of its own for that kind; the global one doesn't count)
+and `MissingRef` for a `journey_id` or `start_state` the app doesn't have. Run it at 1280x800 and
+840x540.
 
-- `run_tour_headless(&manifest, tour_id, &mut sim)`: pure logic, no window; you implement
-  `TourSimEnv` (`ensure_anchor`, `perform_action`, optional `window_size`, `check_confirm`,
-  `trigger_event`). Reports card-covers-target at 840x540 and missing `expected_event`.
-- Live, with real input: the test `every_tour_completes_with_real_input_and_never_covers_its_subject`
-  launches the app at 840x540, starts each tour, checks the laid-out card against the target and
-  the window, clicks `Next` / `Done` / `Checked & continue`, and performs action steps.
+**Tours as unattended tests.** `testing::run_tour(&registry, &manifest, tour_id, (width, height), open)`
+launches the tour's `start_state` and carries out every step with real input. No code per tour:
+
+```json
+{ "id": "objects-tour", "journey_id": "find-a-piece", "start_state": "library/dense", "...": "...",
+  "steps": [{ "id": "obj-filter", "kind": "action", "advance_on_event": "app.pieces_filtered",
+              "input": [{ "kind": "type", "target": "Filter pieces", "value": "sleeve" }], "...": "..." }] }
+```
+
+| `input` kind | Fields | Does |
+|---|---|---|
+| `click` | `target` | Clicks the control with that accessible name |
+| `type` | `target`, `value` | Replaces the field's text; an empty `value` clears it |
+| `select` | `target`, `value` | Picks the option labelled `value` |
+| `press` | `value` | Presses a chord written as shortcuts are (`Ctrl K`, `Escape`) |
+
+- A step with `advance_on_action` and no `input` runs that action through `Commands::invoke`. A step
+  that waits only for `advance_on_event` needs `input`.
+- `target` is matched against the names in `default_locale`; the runner doesn't switch languages.
+- It fails on an action that isn't in the catalogue, has no handler, is disabled or is blocked by
+  practice mode; on a step that doesn't advance; on an `expected_event` that never comes; and on a card
+  that covers its target or leaves the window. It reports steps skipped as unmounted in `skipped`.
+- `guide::run_tour_live(&manifest, tour_id, launch)` is the same runner over your own `TourDriver`.
+  `run_tour_headless(&manifest, tour_id, &mut sim)` is the older one with no window: pure logic
+  against a `TourSimEnv`.
+
+From `crates/tools-frontend-slint` (on Linux with no display, put `xvfb-run -a` in front of the full suite):
 
 ```sh
-cargo test --manifest-path crates/tools-frontend-slint/Cargo.toml --test guide              # engine + schema
-cargo test --manifest-path crates/tools-frontend-slint/Cargo.toml -p slint-shell-example    # coverage, real input, renders
+cargo test --test guide                                       # engine, schema, runner failures
+cargo test -p slint-shell-example --test guide_coverage       # coverage, every tour at 840x540
+cargo test -p slint-shell-example --test fixtures             # every state mounts, captures
 ```
 
-**Gaps for running tours as unattended journey tests - app builds them** (tracked in issues #3, #4 and #5):
+**What a build pipeline wants from tours:**
 
-| A build pipeline wants | Guide Kit has | Do this |
+| Wants | Provided | Left to the app |
 |---|---|---|
-| `cuj:` per tour; "every CUJ has a tour" check | No field (`deny_unknown_fields` rejects extras) | Keep a CUJ -> tour id table in the test and assert both ways. The example only checks `every_panel_has_help_and_a_tour` |
-| `start_state:` per tour | None; live tests always start from a fresh `--data-dir` | Map tour id -> fixture state in the test harness |
-| `input:` per step | None | A `perform(waits_for)` match in the test, as in `guide_coverage.rs` (it panics on an action it was not taught) |
-| "every surface has an empty state" check | Global four kinds are required; no per-surface check | Assert it in the app's test |
+| `cuj:` per tour; "every CUJ has a tour" check | `journey_id`; `CoverageRequirements::journeys` | The list of journeys |
+| `start_state:` per tour | `start_state`, launched from the fixture registry | Registering the states |
+| `input:` per step | `input` (`click`, `type`, `select`, `press`) | Drags and viewport gestures have no `input` kind; drive them in the app's own test |
+| "every surface has an empty state" check | `CoverageRequirements::surface(panel_id, kinds)` | Saying which kinds each surface can show. Surfaces that aren't manifest panels can't be listed |
 | Commands table == manifest | `check_coverage` checks manifest ids against the live catalogue | Generate the app's command reference from `Commands`, or test it |
+
+The three fields don't change `schema_version` (still 1): older manifests load as before. A reader built
+before they existed rejects a manifest that uses them, because unknown fields are errors.
 
 ## 8. Traps
 
 | # | Trap | Fix |
 |---|---|---|
 | 1 | A Cargo workspace/lockfile shared with Tauri: `bindgen` 0.73 gets `prettyplease` 0.2 with `syn` 3 (`syn::file::File: syn::parse_quote::ParseQuote is not satisfied`), or `wgpu-hal` 30 and `gpu-allocator` 0.28 split on `windows` versions ("expected `ID3D12Device`") | Own workspace, `resolver = "3"`. Copying the crate's `Cargo.lock` as the starting lockfile gives the CI-tested versions. Shared workspace only: `cargo update -p syn@<3.x> --precise <2.x>`; no tested fix for the `windows` split |
-| 2 | `export * from "@forge";` in the root file (the crate's `src/lib.rs` and `ui/index.slint` comments still say to) also exports components such as `MenuBar` that this Slint revision can't generate as roots | Export the explicit list above |
+| 2 | `export * from "@forge";` in the root file builds, but it warns about every component that isn't a window and generates `WorkspaceShell` as a second window type | Export the explicit list above |
 | 3 | Missing root exports: `ShellRuntime` names `EditorMark` and `MarkStyle`, `guide_window!` needs `ShellGuide` and the `Guide*` types | Export them whether or not the app uses them |
 | 4 | `slint`/`slint-build` rev or features differ from the crate's | Copy the pin and feature list exactly |
 | 5 | Slint's `Automatic` wgpu configuration asks for WebGL2-level limits | `GpuContext::new` + `gpu.select_slint_backend()` before any window exists |
@@ -410,7 +475,7 @@ cargo test --manifest-path crates/tools-frontend-slint/Cargo.toml -p slint-shell
 | 11 | A tour with `practice_allowed` always runs in practice, whichever button starts it | Name blocked jobs in `is_action_blocked`; snapshot and restore app state in the hook |
 | 12 | A tour's first step without a visible, named anchor on a fresh launch | Point step one at an always-visible `GuideAnchor` with a `label`; `check_coverage` enforces it |
 | 13 | A hand-typed anchor list in the coverage test still passes after a rename | Always `CoverageEnv::from_live` on a fresh launch |
-| 14 | Slint has no callback for an element going away, and conditional elements don't exist until the tree is visited or drawn | The guide re-polls anchors (`refresh_anchors`); in tests call the `settle()` pattern from `tests/support/mod.rs` after anything that mounts or unmounts |
+| 14 | Slint has no callback for an element going away, and conditional elements don't exist until the tree is visited or drawn | The guide re-polls anchors (`refresh_anchors`); in tests call `Headless::settle()` after anything that mounts or unmounts |
 | 15 | One Slint platform per thread in tests | One launch per test thread; run variants (themes, sizes) on `std::thread::spawn(..).join()` |
 | 16 | Key events sent one at a time through `Window::dispatch_event` lose modifiers when the window deactivates | Dispatch the whole chord in one call |
 | 17 | Shortcuts: only chords with Ctrl, Alt or Meta, and function keys, are dispatched; nothing while a dialog or palette is open; the shell sees keys before the focused editor | Don't bind Ctrl+Z, Y, X, C, V or A. Avoid Ctrl+Alt+letter (AltGr). One global catalogue: a key can't differ by focus |

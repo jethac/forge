@@ -19,5 +19,7 @@ png = "0.18"
 slint-build = { workspace = true }
 
 [dev-dependencies]
+# Fixture launches, captures and unattended tours without a display.
+jethac-forge-slint = { workspace = true, features = ["testing"] }
 # Launches the real windows without a display, and renders them in software.
 i-slint-backend-testing = { git = "https://github.com/jethac/slint.git", rev = "c71810beba575bad15db040268a73f45c2323c57", features = ["internal", "renderer-skia"] }

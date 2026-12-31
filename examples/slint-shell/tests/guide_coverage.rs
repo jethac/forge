@@ -7,15 +7,34 @@
 mod support;
 
 use jethac_forge_slint::guide::{
-    CoverageEnv, CoverageError, MIN_SHELL_HEIGHT, MIN_SHELL_WIDTH, Rect, StepKind, check_coverage,
+    CoverageEnv, CoverageError, CoverageRequirements, EmptyStateKind, MIN_SHELL_HEIGHT,
+    MIN_SHELL_WIDTH, check_coverage, check_coverage_with,
 };
-use slint::platform::Key;
-use slint_shell_example::{APP_EVENTS, PANELS, guide_manifest};
-use support::{Running, launch, launch_ready};
+use jethac_forge_slint::testing::run_tour;
+use slint_shell_example::{APP_EVENTS, JOURNEYS, PANELS, fixtures, guide_manifest};
+use support::{Running, launch};
 
 fn live_env(running: &Running) -> CoverageEnv {
     let commands = running.app.windows.borrow()[0].commands.clone();
     CoverageEnv::from_live(&running.guide, &commands, APP_EVENTS)
+}
+
+/// What the example asks of its guide: a tour for every journey, a reason for
+/// every way the Objects and Inspector panels can be empty, and start states
+/// that exist.
+fn requirements() -> CoverageRequirements {
+    CoverageRequirements::new()
+        .journeys(JOURNEYS)
+        .surface(
+            "objects",
+            [
+                EmptyStateKind::NotConfigured,
+                EmptyStateKind::NoDataYet,
+                EmptyStateKind::FilteredEmpty,
+            ],
+        )
+        .surface("inspector", [EmptyStateKind::PermissionLimited])
+        .fixture_states(fixtures::registry().names())
 }
 
 #[test]
@@ -23,7 +42,8 @@ fn manifest_matches_the_running_application() {
     for (width, height) in [(1280.0, 800.0), (MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT)] {
         std::thread::spawn(move || {
             let running = launch(width, height);
-            let report = check_coverage(&guide_manifest(), &live_env(&running));
+            let report =
+                check_coverage_with(&guide_manifest(), &live_env(&running), &requirements());
             let errors: Vec<String> = report.errors.iter().map(ToString::to_string).collect();
             assert!(
                 errors.is_empty(),
@@ -63,77 +83,27 @@ fn unrecorded_events_and_renamed_controls_are_reported() {
     ));
 }
 
-/// Does what an action step asks, with the pointer or the keyboard.
-fn perform(running: &Running, waits_for: &str) {
-    match waits_for {
-        "view.theme" => running.click("Toggle theme"),
-        "app.exported" => {
-            running.click("Export…");
-            running.click("Export");
-        }
-        "shell.palette_opened" => {
-            running.keys(&[Key::Control], "k");
-            running.escape();
-        }
-        "shell.help_opened" => running.keys(&[], "?"),
-        "shell.layouts_opened" => running.click("Layouts"),
-        other => panic!("teach this test to perform '{other}'"),
-    }
-}
-
+/// Unattended, from the manifest alone: `start_state` is a fixture state and
+/// `input` is what a person would do. The runner checks that every step's
+/// target shows and that the laid-out card neither covers it nor leaves the
+/// smallest window.
 #[test]
 fn every_tour_completes_with_real_input_and_never_covers_its_subject() {
-    let tours = guide_manifest().tours;
+    let manifest = guide_manifest();
     std::thread::scope(|scope| {
-        for tour in &tours {
+        for tour in &manifest.tours {
+            let manifest = &manifest;
             scope.spawn(move || {
-                let running = launch_ready(MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT);
-                running.guide_event("start-tour", &tour.id);
-                for step in &tour.steps {
-                    let at = format!("{}/{}", tour.id, step.id);
-                    assert_eq!(running.step().as_deref(), Some(step.id.as_str()), "at {at}");
-                    let view = running.guide.view().spotlight;
-                    assert!(view.target_visible, "{at}: the target is not visible");
-                    let target = Rect {
-                        x: view.target_x,
-                        y: view.target_y,
-                        w: view.target_w,
-                        h: view.target_h,
-                    };
-                    // The card as laid out, not as planned.
-                    let card = running.card("main", &view.title);
-                    assert!(
-                        !card.intersects(&target),
-                        "{at}: {card:?} covers {target:?}"
-                    );
-                    assert!(
-                        card.x >= 0.0
-                            && card.y >= 0.0
-                            && card.right() <= MIN_SHELL_WIDTH
-                            && card.bottom() <= MIN_SHELL_HEIGHT,
-                        "{at}: {card:?} leaves the window"
-                    );
-                    match step.kind {
-                        StepKind::Info if view.step_index + 1 == view.step_count => {
-                            running.click("Done");
-                        }
-                        StepKind::Info => running.click("Next"),
-                        StepKind::Check => running.click("Checked & continue"),
-                        StepKind::Action => perform(
-                            &running,
-                            step.advance_on_action
-                                .as_deref()
-                                .or(step.advance_on_event.as_deref())
-                                .expect("an action step waits for something"),
-                        ),
-                    }
-                }
-                assert_eq!(running.step(), None, "{} is still running", tour.id);
-                assert!(
-                    running.guide.is_tour_completed(&tour.id),
-                    "{} did not complete",
-                    tour.id
+                let report = run_tour(
+                    &fixtures::registry(),
+                    manifest,
+                    &tour.id,
+                    (MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT),
+                    |env| fixtures::open(env, None, false),
                 );
+                assert!(report.is_ok(), "{report}");
+                let steps: Vec<&str> = tour.steps.iter().map(|step| step.id.as_str()).collect();
+                assert_eq!(report.steps, steps, "{} skipped a step", tour.id);
             });
         }
     });

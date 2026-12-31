@@ -4,9 +4,11 @@
 
 mod support;
 
+use jethac_forge_slint::guide::EmptyStateKind;
 use jethac_forge_slint::{Rgba8, ShellWindow, ThemeName};
 use slint::{ComponentHandle, Rgba8Pixel, SharedPixelBuffer};
-use support::{Running, launch, launch_ready};
+use slint_shell_example::guide_manifest;
+use support::{Running, launch, launch_ready, launch_state};
 
 const SIZE: (f32, f32) = (1280.0, 800.0);
 
@@ -140,20 +142,40 @@ fn help_hub_checklist_and_welcome_draw_in_theme_colours() {
         running.guide_event("open-hub", "");
         draw(&running, "hub", theme);
         running.guide_event("close-hub", "");
+    });
+}
 
-        let commands = running.app.windows.borrow()[0].commands.clone();
-        for (name, action) in [
-            ("empty-filtered", ""),
-            ("empty-view-only", "access.view-only"),
-            ("empty-no-data", "file.new"),
-            ("empty-not-configured", "library.disconnect"),
+#[test]
+fn every_empty_state_draws_its_reason() {
+    in_both_themes(|theme| {
+        let manifest = guide_manifest();
+        for (state, panel, kind) in [
+            (
+                "library/empty-filtered",
+                "objects",
+                EmptyStateKind::FilteredEmpty,
+            ),
+            (
+                "inspector/empty-view-only",
+                "inspector",
+                EmptyStateKind::PermissionLimited,
+            ),
+            (
+                "library/empty-no-data",
+                "objects",
+                EmptyStateKind::NoDataYet,
+            ),
+            (
+                "library/empty-not-configured",
+                "objects",
+                EmptyStateKind::NotConfigured,
+            ),
         ] {
-            if action.is_empty() {
-                running.window("main").set_object_filter("zzz".into());
-            } else {
-                assert!(commands.invoke(action));
-            }
-            draw(&running, name, theme);
+            let running = launch_state(state, SIZE.0, SIZE.1);
+            running.app.set_theme(theme == ThemeName::Dark);
+            draw(&running, &state.replace('/', "-"), theme);
+            let title = &manifest.empty_state(kind, Some(panel)).title;
+            assert!(running.shows(title.resolve("en")), "{state}");
         }
     });
 }

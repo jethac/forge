@@ -143,6 +143,11 @@ impl Action {
         self.availability.as_ref().and_then(|check| check())
     }
 
+    /// Whether the action does anything ([`Action::on_invoke`] was called).
+    pub fn has_handler(&self) -> bool {
+        self.on_invoke.is_some()
+    }
+
     /// Runs the callback. Returns false (and does nothing) when disabled.
     pub fn invoke(&self) -> bool {
         if self.is_disabled() {
