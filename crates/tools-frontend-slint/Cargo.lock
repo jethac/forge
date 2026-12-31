@@ -2215,6 +2215,7 @@ dependencies = [
  "glam",
  "i-slint-backend-testing",
  "i-slint-core",
+ "png",
  "pollster",
  "regex",
  "serde",

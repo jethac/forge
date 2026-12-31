@@ -9,6 +9,9 @@
 //! - `--screenshot <file.png>`: render the main window once, save it, quit.
 //! - `--monitors`: print the displays `windows::monitors` reports, and where a
 //!   panel sent to another monitor would go, then quit.
+//! - `--list-states`: print the fixture states, then quit.
+//! - `--fixture --state <name>`: open one of them (`src/fixtures.rs`) in a fresh
+//!   temporary data directory, at a fixed time. Without `--state`: the first.
 //! - `--data-dir <dir>`: keep settings, layouts and guide progress there
 //!   (an empty directory is a fresh launch).
 //! - `--guide-mode <mode>`: open a guide surface (`spotlight`, `practice`,
@@ -21,10 +24,12 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use jethac_forge_slint::fixture::{FixtureCommand, Launched};
 use jethac_forge_slint::gpu::{GpuContext, GpuOptions};
 use jethac_forge_slint::settings::{DraftValue, load_draft};
 use jethac_forge_slint::viewport::controller::ViewportEvent;
 use slint::ComponentHandle;
+use slint_shell_example::fixtures::{self, Shell};
 use slint_shell_example::{App, PANELS, settings_registration};
 
 struct Options {
@@ -36,8 +41,8 @@ struct Options {
     monitors: bool,
 }
 
-fn options() -> Options {
-    let mut args = std::env::args().skip(1);
+fn options(args: Vec<String>) -> Options {
+    let mut args = args.into_iter();
     let mut options = Options {
         dark: false,
         screenshot: None,
@@ -60,23 +65,57 @@ fn options() -> Options {
     options
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let options = options();
+fn main() -> std::process::ExitCode {
+    match run() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        // The readable message: returning the error from `main` prints its `Debug` form.
+        Err(error) => {
+            eprintln!("error: {error}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let (fixture, args) = FixtureCommand::parse(std::env::args().skip(1))?;
+    let states = fixtures::registry();
+    if fixture == FixtureCommand::List {
+        print!("{}", states.listing());
+        return Ok(());
+    }
+    let options = options(args);
+    let state = match &fixture {
+        FixtureCommand::Launch(state) => Some(states.resolve(state.as_deref())?),
+        _ => None,
+    };
+    if state.is_some() && options.data_dir.is_some() {
+        return Err("--fixture always uses a fresh data directory; drop --data-dir".into());
+    }
     // The host owns the device and gives Slint the same one.
     let gpu = GpuContext::new(&GpuOptions::default())?;
     eprintln!("GPU: {}", gpu.describe());
     gpu.select_slint_backend()?;
 
-    // `--dark` wins; otherwise start in the theme saved in Settings.
-    let data_dir = options
-        .data_dir
-        .clone()
-        .unwrap_or_else(|| std::env::temp_dir().join("slint-shell-example"));
-    let (saved, _) = load_draft(&settings_registration(&data_dir, Rc::new(|_: &str| {})));
-    let dark = options.dark
-        || matches!(saved.get("theme"), Some(DraftValue::Text(theme)) if theme == "dark");
-    let app = App::new(Some(gpu), data_dir, dark);
-    let host = app.open()?;
+    // Kept to the end of `main`: dropping it removes the fixture's data directory.
+    let mut launched: Option<Launched<Shell>> = None;
+    let (app, host) = if let Some(state) = state {
+        let running = states.launch(state, |env| fixtures::open(env, Some(gpu), options.dark))?;
+        eprintln!("fixture: {state}");
+        let Shell { app, host } = &launched.insert(running).app;
+        (app.clone(), host.clone())
+    } else {
+        // `--dark` wins; otherwise start in the theme saved in Settings.
+        let data_dir = options
+            .data_dir
+            .clone()
+            .unwrap_or_else(|| std::env::temp_dir().join("slint-shell-example"));
+        let (saved, _) = load_draft(&settings_registration(&data_dir, Rc::new(|_: &str| {})));
+        let dark = options.dark
+            || matches!(saved.get("theme"), Some(DraftValue::Text(theme)) if theme == "dark");
+        let app = App::new(Some(gpu), data_dir, dark);
+        let host = app.open()?;
+        (app, host)
+    };
 
     if let Some(mode) = options.guide_mode.clone() {
         let app = app.clone();
@@ -202,6 +241,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         bench(app.clone(), frames);
     }
     slint::run_event_loop_until_quit()?;
+    drop(launched);
     Ok(())
 }
 

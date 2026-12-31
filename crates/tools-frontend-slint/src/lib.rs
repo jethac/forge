@@ -29,6 +29,7 @@
 pub mod commands;
 pub mod docking;
 pub mod find;
+pub mod fixture;
 pub mod gpu;
 pub mod guide;
 pub mod marks;
@@ -37,6 +38,8 @@ pub mod runtime;
 pub mod settings;
 pub mod shortcuts;
 pub mod spell;
+#[cfg(feature = "testing")]
+pub mod testing;
 pub mod theme;
 pub mod threadmap;
 pub mod toasts;
@@ -93,6 +96,9 @@ pub trait ShellWindow: slint::ComponentHandle + 'static {
     /// Fills `ShellViewports`. Use [`install_viewports`] rather than calling it.
     fn publish_viewport_frames(&self, frames: &[viewport::controller::FrameView]);
     fn on_viewport_event(&self, handler: Box<dyn Fn(viewport::controller::ViewportEvent)>);
+    /// Writes `reason` across the window's viewports that have no frame, for
+    /// windows without [`install_viewports`]. Empty takes it away.
+    fn set_viewport_placeholder(&self, _reason: &str) {}
 }
 
 struct WindowViewportSink<W: ShellWindow> {
@@ -945,6 +951,12 @@ macro_rules! shell_window {
                     .collect();
                 self.global::<ShellViewports>()
                     .set_frames(ModelRc::new(VecModel::from(rows)));
+            }
+
+            fn set_viewport_placeholder(&self, reason: &str) {
+                use $crate::slint::ComponentHandle as _;
+                self.global::<ShellViewports>()
+                    .set_placeholder(reason.into());
             }
 
             fn on_viewport_event(

@@ -282,6 +282,91 @@ fn default_true() -> bool {
     true
 }
 
+/// What one entry of a step's `input` does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TourInputKind {
+    /// Press the control named `target`.
+    Click,
+    /// Replace the text of the field named `target` with `value`.
+    Type,
+    /// Pick the option labelled `value` in the select named `target`.
+    Select,
+    /// Press the keys in `value`, written as shortcuts are (`"Ctrl K"`).
+    Press,
+}
+
+impl TourInputKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Click => "click",
+            Self::Type => "type",
+            Self::Select => "select",
+            Self::Press => "press",
+        }
+    }
+}
+
+/// One thing a person does to carry out an action step. The guide ignores it;
+/// [`run_tour_live`](super::run_tour_live) performs it when a tour runs unattended.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TourInputSpec {
+    pub kind: TourInputKind,
+    /// The control's accessible name in the manifest's `default_locale`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+}
+
+impl TourInputSpec {
+    pub fn click(target: impl Into<String>) -> Self {
+        Self {
+            kind: TourInputKind::Click,
+            target: Some(target.into()),
+            value: None,
+        }
+    }
+
+    pub fn type_text(target: impl Into<String>, value: impl Into<String>) -> Self {
+        Self {
+            kind: TourInputKind::Type,
+            target: Some(target.into()),
+            value: Some(value.into()),
+        }
+    }
+
+    pub fn select(target: impl Into<String>, value: impl Into<String>) -> Self {
+        Self {
+            kind: TourInputKind::Select,
+            target: Some(target.into()),
+            value: Some(value.into()),
+        }
+    }
+
+    pub fn press(keys: impl Into<String>) -> Self {
+        Self {
+            kind: TourInputKind::Press,
+            target: None,
+            value: Some(keys.into()),
+        }
+    }
+}
+
+impl fmt::Display for TourInputSpec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.kind.as_str())?;
+        if let Some(value) = &self.value {
+            write!(f, " '{value}'")?;
+        }
+        if let Some(target) = &self.target {
+            write!(f, " on '{target}'")?;
+        }
+        Ok(())
+    }
+}
+
 /// A single step inside a spotlight tour.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -308,6 +393,9 @@ pub struct TourStepSpec {
     pub skip_if_unmounted: bool,
     #[serde(default)]
     pub expected_event: Option<String>,
+    /// How to carry out an action step when the tour runs unattended.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub input: Vec<TourInputSpec>,
 }
 
 /// An interactive spotlight tour.
@@ -323,6 +411,13 @@ pub struct TourSpec {
     /// `PracticeHook` blocks real jobs and everything changed is restored.
     #[serde(default)]
     pub practice_allowed: bool,
+    /// The user journey the tour covers, from the app's own list of journeys.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub journey_id: Option<String>,
+    /// The fixture state ([`crate::fixture`]) an unattended run starts from.
+    /// Absent means the registry's first state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_state: Option<String>,
     pub steps: Vec<TourStepSpec>,
 }
 
@@ -746,6 +841,8 @@ impl GuideManifest {
                     &mut errors,
                 );
             }
+            check_opt_non_empty(&tour.journey_id, &format!("{p}.journey_id"), &mut errors);
+            check_opt_non_empty(&tour.start_state, &format!("{p}.start_state"), &mut errors);
             if tour.steps.is_empty() {
                 errors.push(ManifestError::new(
                     format!("{p}.steps"),
@@ -792,6 +889,15 @@ impl GuideManifest {
                     &format!("{sp}.expected_event"),
                     &mut errors,
                 );
+                if !step.input.is_empty() && step.kind != StepKind::Action {
+                    errors.push(ManifestError::new(
+                        format!("{sp}.input"),
+                        "only an action step can carry input",
+                    ));
+                }
+                for (k, input) in step.input.iter().enumerate() {
+                    validate_input(input, &format!("{sp}.input[{k}]"), &mut errors);
+                }
                 match step.kind {
                     StepKind::Action => {
                         if step.advance_on_action.is_none() && step.advance_on_event.is_none() {
@@ -912,6 +1018,50 @@ impl GuideManifest {
         } else {
             Err(errors)
         }
+    }
+}
+
+/// `click` takes a target, `press` a value (keys the shell can parse), and
+/// `type` and `select` both.
+fn validate_input(input: &TourInputSpec, path: &str, errors: &mut Vec<ManifestError>) {
+    let kind = input.kind.as_str();
+    let (needs_target, needs_value) = match input.kind {
+        TourInputKind::Click => (true, false),
+        TourInputKind::Press => (false, true),
+        TourInputKind::Type | TourInputKind::Select => (true, true),
+    };
+    for (name, field, needed) in [
+        ("target", &input.target, needs_target),
+        ("value", &input.value, needs_value),
+    ] {
+        match field {
+            // Typing "" clears a field.
+            Some(text) if needed && (name == "target" || input.kind != TourInputKind::Type) => {
+                check_non_empty(text, &format!("{path}.{name}"), errors);
+            }
+            Some(_) if needed => {}
+            Some(_) => errors.push(ManifestError::new(
+                format!("{path}.{name}"),
+                format!("{kind} input takes no {name}"),
+            )),
+            None if needed => errors.push(ManifestError::new(
+                format!("{path}.{name}"),
+                format!("{kind} input must define {name}"),
+            )),
+            None => {}
+        }
+    }
+    if input.kind == TourInputKind::Press
+        && let Some(keys) = input
+            .value
+            .as_deref()
+            .filter(|keys| !keys.trim().is_empty())
+        && crate::shortcuts::KeyChord::parse(keys).is_none()
+    {
+        errors.push(ManifestError::new(
+            format!("{path}.value"),
+            format!("'{keys}' is not a key or shortcut"),
+        ));
     }
 }
 

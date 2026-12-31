@@ -1,11 +1,11 @@
 //! "Tours are tests": static coverage checking and headless tour execution.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use super::anchors::AnchorRect;
 use super::controller::{GuideController, NoopGuideSink};
-use super::manifest::{GuideManifest, ManifestError, StepKind};
+use super::manifest::{EmptyStateKind, GuideManifest, ManifestError, StepKind};
 use super::placement::{CardPlacement, MIN_SHELL_HEIGHT, MIN_SHELL_WIDTH, Rect};
 
 /// Host environment inventory passed to [`check_coverage`].
@@ -41,6 +41,51 @@ impl CoverageEnv {
             event_ids: event_ids.into_iter().map(Into::into).collect(),
             fresh_launch_anchors: controller.visible_anchors(),
         }
+    }
+}
+
+/// What the application itself asks its guide to cover, checked by
+/// [`check_coverage_with`]. Anything left empty is not checked.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CoverageRequirements {
+    /// Journeys that each need a tour with that `journey_id`. A tour naming a
+    /// journey outside the list is an error too.
+    pub journey_ids: BTreeSet<String>,
+    /// Surfaces (panels) that need empty states of their own in
+    /// `panels[].empty_states`: the kinds each can show, or any for an empty set.
+    pub surfaces: BTreeMap<String, BTreeSet<EmptyStateKind>>,
+    /// The fixture states there are; every tour's `start_state` must be one.
+    pub fixture_states: BTreeSet<String>,
+}
+
+impl CoverageRequirements {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn journeys(mut self, ids: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.journey_ids.extend(ids.into_iter().map(Into::into));
+        self
+    }
+
+    /// `surface_id` can be empty for these reasons (none given: for any).
+    pub fn surface(
+        mut self,
+        surface_id: impl Into<String>,
+        kinds: impl IntoIterator<Item = EmptyStateKind>,
+    ) -> Self {
+        self.surfaces
+            .entry(surface_id.into())
+            .or_default()
+            .extend(kinds);
+        self
+    }
+
+    /// Usually [`FixtureRegistry::names`](crate::fixture::FixtureRegistry::names).
+    pub fn fixture_states(mut self, names: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.fixture_states
+            .extend(names.into_iter().map(Into::into));
+        self
     }
 }
 
@@ -81,6 +126,17 @@ pub enum CoverageError {
         anchor_id: Option<String>,
         reason: String,
     },
+    /// No tour has this `journey_id` ([`CoverageRequirements::journey_ids`]).
+    MissingTourForJourney {
+        journey_id: String,
+    },
+    /// The surface does not say what it shows when it is empty
+    /// ([`CoverageRequirements::surfaces`]). `kind` is `None` when it declares
+    /// no empty state at all and no kind was asked for.
+    MissingEmptyState {
+        surface_id: String,
+        kind: Option<EmptyStateKind>,
+    },
 }
 
 impl fmt::Display for CoverageError {
@@ -109,6 +165,17 @@ impl fmt::Display for CoverageError {
                 kind,
                 target_id,
             } => write!(f, "{context}: unknown {kind} '{target_id}'"),
+            Self::MissingTourForJourney { journey_id } => {
+                write!(f, "journey '{journey_id}': no tour has this journey_id")
+            }
+            Self::MissingEmptyState { surface_id, kind } => match kind {
+                Some(kind) => write!(
+                    f,
+                    "surface '{surface_id}': panels[].empty_states has no '{}'",
+                    kind.as_str()
+                ),
+                None => write!(f, "surface '{surface_id}': declares no empty state"),
+            },
             Self::FirstStepNotVisibleOnFreshLaunch {
                 tour_id,
                 step_id,
@@ -390,6 +457,66 @@ pub fn check_coverage(manifest: &GuideManifest, env: &CoverageEnv) -> CoverageRe
         }
     }
 
+    report
+}
+
+/// [`check_coverage`], and what the application asks for beyond it: a tour for
+/// every journey, an empty state for every surface and a fixture state behind
+/// every `start_state`.
+pub fn check_coverage_with(
+    manifest: &GuideManifest,
+    env: &CoverageEnv,
+    requirements: &CoverageRequirements,
+) -> CoverageReport {
+    let mut report = check_coverage(manifest, env);
+    let covered: BTreeSet<&str> = manifest
+        .tours
+        .iter()
+        .filter_map(|tour| tour.journey_id.as_deref())
+        .collect();
+    for journey_id in &requirements.journey_ids {
+        if !covered.contains(journey_id.as_str()) {
+            report.errors.push(CoverageError::MissingTourForJourney {
+                journey_id: journey_id.clone(),
+            });
+        }
+    }
+    for tour in &manifest.tours {
+        for (kind, id, known) in [
+            ("journey_id", &tour.journey_id, &requirements.journey_ids),
+            (
+                "start_state",
+                &tour.start_state,
+                &requirements.fixture_states,
+            ),
+        ] {
+            if let Some(id) = id
+                && !known.is_empty()
+                && !known.contains(id)
+            {
+                report.errors.push(CoverageError::MissingRef {
+                    context: format!("tour '{}'", tour.id),
+                    kind: kind.to_owned(),
+                    target_id: id.clone(),
+                });
+            }
+        }
+    }
+    for (surface_id, kinds) in &requirements.surfaces {
+        let declared = manifest.panel(surface_id).map(|panel| &panel.empty_states);
+        let missing = |kind| CoverageError::MissingEmptyState {
+            surface_id: surface_id.clone(),
+            kind,
+        };
+        if kinds.is_empty() && declared.is_none_or(BTreeMap::is_empty) {
+            report.errors.push(missing(None));
+        }
+        for kind in kinds {
+            if declared.is_none_or(|declared| !declared.contains_key(kind)) {
+                report.errors.push(missing(Some(*kind)));
+            }
+        }
+    }
     report
 }
 

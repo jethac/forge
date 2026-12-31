@@ -139,6 +139,17 @@ impl GpuContext {
     /// Creates the instance, picks a hardware adapter and opens a device with
     /// its full limits.
     pub fn new(options: &GpuOptions) -> Result<Self, GpuError> {
+        Self::open(options, false)
+    }
+
+    /// Like [`GpuContext::new`] with a software adapter (Mesa's lavapipe, WARP
+    /// on Windows), even where there is a GPU, so that headless renders come
+    /// out alike everywhere. Fails when the machine has none.
+    pub fn software(options: &GpuOptions) -> Result<Self, GpuError> {
+        Self::open(options, true)
+    }
+
+    fn open(options: &GpuOptions, software: bool) -> Result<Self, GpuError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: options.backends,
             flags: wgpu::InstanceFlags::from_build_config().with_env(),
@@ -148,7 +159,7 @@ impl GpuContext {
         });
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: options.power_preference,
-            force_fallback_adapter: false,
+            force_fallback_adapter: software,
             compatible_surface: None,
             apply_limit_buckets: false,
         }))

@@ -12,9 +12,10 @@ export component AppWindow inherits WorkspaceShell {
     preferred-width: 1280px;
     preferred-height: 800px;
     title-text: "Slint shell example";
-    status: ["Ready", root.window-label, root.selection != "" ? "Selected: " + root.selection : "Nothing selected"];
+    status: ["Ready", root.window-label, root.opened-at, root.selection != "" ? "Selected: " + root.selection : "Nothing selected"];
 
     in property <string> window-label: "Main window";
+    in property <string> opened-at;
     in-out property <string> selection;
     in-out property <bool> export-open;
     in-out property <bool> delete-open;
@@ -129,7 +130,7 @@ export component AppWindow inherits WorkspaceShell {
                     if root.library-connected && root.piece-count > 0 && root.shown-pieces.length == 0: HonestEmptyState { panel-id: "objects"; compact: true; kind: GuideEmptyKind.filtered-empty; }
                     if root.library-connected: VerticalLayout {
                         spacing: 6px;
-                        for name in root.shown-pieces: Label { text: name; }
+                        for name in root.shown-pieces: Label { text: name; overflow: elide; }
                     }
                 }
             }

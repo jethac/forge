@@ -2,11 +2,12 @@
 //!
 //! Provides a pure-Rust declarative guide manifest, multi-window anchor registry,
 //! never-cover-the-subject spotlight card placement, deterministic offline search,
-//! private learning-progress persistence, a headless tour runner and coverage
+//! private learning-progress persistence, headless and live tour runners, a coverage
 //! checker, and [`GuideController`] matching the `ShellGuide` Slint contract.
 
 pub mod anchors;
 pub mod controller;
+pub mod live;
 pub mod manifest;
 pub mod persistence;
 pub mod placement;
@@ -21,11 +22,14 @@ pub use controller::{
     GuideSink, GuideSpotlightView, GuideTopicItemView, GuideTourSummary, GuideView, NoopGuideSink,
     NoopPracticeHook, PracticeHook, SHELL_EVENTS,
 };
+pub use live::{
+    ActionProblem, LiveTourReport, TourCardButton, TourDriver, TourFailure, run_tour_live,
+};
 pub use manifest::{
     BeaconSpec, ChecklistItemSpec, ChecklistKind, EmptyStateKind, EmptyStateSpec, EmptyStates,
     GUIDE_SCHEMA_VERSION, GuideManifest, LocalizedText, ManifestError, ManifestLoadError,
-    PanelHelpSpec, PanelTaskSpec, RoleSpec, ShortcutSpec, StepKind, TopicSpec, TourSpec,
-    TourStepSpec, WelcomeSpec,
+    PanelHelpSpec, PanelTaskSpec, RoleSpec, ShortcutSpec, StepKind, TopicSpec, TourInputKind,
+    TourInputSpec, TourSpec, TourStepSpec, WelcomeSpec,
 };
 pub use persistence::{
     GUIDE_PREF_KEYS, GUIDE_PREF_NAMESPACE, GUIDE_PREF_VERSION, GuidePersistence, GuideProgress,
@@ -36,7 +40,7 @@ pub use placement::{
     MIN_SHELL_HEIGHT, MIN_SHELL_WIDTH, Rect, center_card, place_card, place_card_default,
 };
 pub use runner::{
-    CoverageEnv, CoverageError, CoverageReport, StepTrace, TourRunReport, TourSimEnv,
-    check_coverage, run_tour_headless,
+    CoverageEnv, CoverageError, CoverageReport, CoverageRequirements, StepTrace, TourRunReport,
+    TourSimEnv, check_coverage, check_coverage_with, run_tour_headless,
 };
 pub use search::{SearchHit, SearchResultKind, SearchResults, matches_role, search_manifest};

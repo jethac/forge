@@ -5,18 +5,21 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use jethac_forge_slint::commands::ActionGate;
 use jethac_forge_slint::guide::{
-    AnchorRect, AnchorRegistry, BeaconSpec, CardSide, ChecklistItemSpec, ChecklistKind,
-    CoverageEnv, CoverageError, DEFAULT_CARD_HEIGHT, DEFAULT_CARD_WIDTH, DEFAULT_GAP,
-    DEFAULT_MARGIN, EmptyStateKind, EmptyStateSpec, EmptyStates, GUIDE_PREF_KEYS,
-    GUIDE_PREF_NAMESPACE, GUIDE_PREF_VERSION, GUIDE_SCHEMA_VERSION, GuideController, GuideManifest,
-    GuideSink, GuideView, LocalizedText, MIN_SHELL_HEIGHT, MIN_SHELL_WIDTH, PanelHelpSpec,
-    PanelTaskSpec, PracticeHook, Rect, RoleSpec, ShortcutSpec, StepKind, TopicSpec, TourRunReport,
-    TourSimEnv, TourSpec, TourStepSpec, WelcomeSpec, center_card, check_coverage,
-    load_guide_progress, place_card, place_card_default, reset_guide, run_tour_headless,
-    save_guide_progress, search_manifest,
+    ActionProblem, AnchorRect, AnchorRegistry, BeaconSpec, CardSide, ChecklistItemSpec,
+    ChecklistKind, CoverageEnv, CoverageError, CoverageRequirements, DEFAULT_CARD_HEIGHT,
+    DEFAULT_CARD_WIDTH, DEFAULT_GAP, DEFAULT_MARGIN, EmptyStateKind, EmptyStateSpec, EmptyStates,
+    GUIDE_PREF_KEYS, GUIDE_PREF_NAMESPACE, GUIDE_PREF_VERSION, GUIDE_SCHEMA_VERSION,
+    GuideController, GuideManifest, GuideSink, GuideView, LiveTourReport, LocalizedText,
+    MIN_SHELL_HEIGHT, MIN_SHELL_WIDTH, NoopGuideSink, PanelHelpSpec, PanelTaskSpec, PracticeHook,
+    Rect, RoleSpec, ShortcutSpec, StepKind, TopicSpec, TourDriver, TourFailure, TourInputSpec,
+    TourRunReport, TourSimEnv, TourSpec, TourStepSpec, WelcomeSpec, center_card, check_coverage,
+    check_coverage_with, load_guide_progress, place_card, place_card_default, reset_guide,
+    run_tour_headless, run_tour_live, save_guide_progress, search_manifest,
 };
 use jethac_forge_slint::preferences::{MemoryPreferenceStore, PreferenceStore, PreferenceValues};
+use jethac_forge_slint::{Action, Commands};
 
 fn anchor(
     window_id: &str,
@@ -203,6 +206,8 @@ fn sample_manifest() -> GuideManifest {
             title: LocalizedText::from_en("First piece walkthrough"),
             description: LocalizedText::from_en("Add, check, and export a starter piece."),
             practice_allowed: true,
+            journey_id: None,
+            start_state: None,
             steps: vec![
                 TourStepSpec {
                     id: "step-intro".to_owned(),
@@ -218,6 +223,7 @@ fn sample_manifest() -> GuideManifest {
                     advance_on_event: None,
                     skip_if_unmounted: true,
                     expected_event: None,
+                    input: vec![],
                 },
                 TourStepSpec {
                     id: "step-add".to_owned(),
@@ -233,6 +239,7 @@ fn sample_manifest() -> GuideManifest {
                     advance_on_event: Some("event.piece_added".to_owned()),
                     skip_if_unmounted: true,
                     expected_event: Some("event.piece_added".to_owned()),
+                    input: vec![],
                 },
                 TourStepSpec {
                     id: "step-optional".to_owned(),
@@ -248,6 +255,7 @@ fn sample_manifest() -> GuideManifest {
                     advance_on_event: None,
                     skip_if_unmounted: true,
                     expected_event: None,
+                    input: vec![],
                 },
                 TourStepSpec {
                     id: "step-check".to_owned(),
@@ -265,6 +273,7 @@ fn sample_manifest() -> GuideManifest {
                     advance_on_event: None,
                     skip_if_unmounted: true,
                     expected_event: None,
+                    input: vec![],
                 },
                 TourStepSpec {
                     id: "step-export".to_owned(),
@@ -280,6 +289,7 @@ fn sample_manifest() -> GuideManifest {
                     advance_on_event: Some("event.exported".to_owned()),
                     skip_if_unmounted: true,
                     expected_event: Some("event.exported".to_owned()),
+                    input: vec![],
                 },
             ],
         }],
@@ -509,6 +519,7 @@ fn schema_file_is_valid_draft_2020_12_json() {
         "checklistItemSpec",
         "tourSpec",
         "tourStepSpec",
+        "tourInputSpec",
         "topicSpec",
         "beaconSpec",
         "emptyStates",
@@ -1257,4 +1268,359 @@ fn sync_send_not_required_but_reset_reopens_defaults() {
     assert!(ctrl.view().first_run_open);
     assert!(ctrl.view().search_query.is_empty());
     assert!(ctrl.view().active_role_id.is_empty());
+}
+
+/// The sample manifest with everything a tour can say about running unattended.
+fn unattended_manifest() -> GuideManifest {
+    let mut manifest = sample_manifest();
+    let tour = &mut manifest.tours[0];
+    tour.practice_allowed = false;
+    tour.journey_id = Some("first-piece".to_owned());
+    tour.start_state = Some("canvas/empty".to_owned());
+    tour.steps[1].input = vec![
+        TourInputSpec::type_text("Name", "Sleeve"),
+        TourInputSpec::select("Fabric", "Cotton"),
+        TourInputSpec::click("Add"),
+        TourInputSpec::press("Ctrl Enter"),
+    ];
+    manifest
+}
+
+#[test]
+fn unattended_fields_are_optional_and_validated() {
+    // A manifest without them loads, and is written back without them, so that
+    // readers which don't know the fields still accept it.
+    let old = serde_json::to_string(&sample_manifest()).unwrap();
+    for field in ["journey_id", "start_state", "input"] {
+        assert!(!old.contains(&format!("\"{field}\"")), "{field}");
+    }
+    let loaded = GuideManifest::from_json_str(&old).unwrap();
+    assert_eq!(loaded, sample_manifest());
+    assert_eq!(loaded.tours[0].journey_id, None);
+    assert!(loaded.tours[0].steps[1].input.is_empty());
+
+    let manifest = unattended_manifest();
+    let json = serde_json::to_string(&manifest).unwrap();
+    assert!(json.contains(r#"{"kind":"press","value":"Ctrl Enter"}"#));
+    assert_eq!(GuideManifest::from_json_str(&json).unwrap(), manifest);
+
+    let rejected = |change: fn(&mut TourSpec), path: &str| {
+        let mut bad = unattended_manifest();
+        change(&mut bad.tours[0]);
+        let errors = bad.validate().unwrap_err();
+        assert!(
+            errors.iter().any(|error| error.path == path),
+            "{path}: {errors:?}"
+        );
+    };
+    rejected(
+        |tour| tour.journey_id = Some(" ".into()),
+        "tours[0].journey_id",
+    );
+    rejected(
+        |tour| tour.start_state = Some(String::new()),
+        "tours[0].start_state",
+    );
+    rejected(
+        |tour| tour.steps[0].input = vec![TourInputSpec::click("Add")],
+        "tours[0].steps[0].input",
+    );
+    rejected(
+        |tour| tour.steps[1].input[0].target = None,
+        "tours[0].steps[1].input[0].target",
+    );
+    rejected(
+        |tour| tour.steps[1].input[1].value = None,
+        "tours[0].steps[1].input[1].value",
+    );
+    rejected(
+        |tour| tour.steps[1].input[2].value = Some("x".into()),
+        "tours[0].steps[1].input[2].value",
+    );
+    rejected(
+        |tour| tour.steps[1].input[3].value = Some("Ctrl Banana".into()),
+        "tours[0].steps[1].input[3].value",
+    );
+    let typo = json.replace("\"start_state\"", "\"start_sate\"");
+    assert!(GuideManifest::from_json_str(&typo).is_err());
+}
+
+#[test]
+fn schema_and_structs_name_the_same_unattended_fields() {
+    let schema: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../schemas/guide/guide-manifest.schema.json"
+    ))
+    .unwrap();
+    assert_eq!(schema["properties"]["schema_version"]["const"], 1);
+    let manifest = serde_json::to_value(unattended_manifest()).unwrap();
+    let tour = &manifest["tours"][0];
+    for (def, value) in [("tourSpec", tour), ("tourStepSpec", &tour["steps"][1])] {
+        let def = &schema["$defs"][def];
+        for field in value.as_object().unwrap().keys() {
+            assert!(def["properties"].get(field).is_some(), "schema: {field}");
+        }
+        for field in ["journey_id", "start_state", "input"] {
+            let required = def["required"].as_array().unwrap();
+            assert!(!required.iter().any(|name| name == field), "{field}");
+        }
+    }
+    // One alternative per kind, with the fields the structs write.
+    let kinds = schema["$defs"]["tourInputSpec"]["oneOf"]
+        .as_array()
+        .unwrap();
+    assert_eq!(kinds.len(), 4);
+    for input in tour["steps"][1]["input"].as_array().unwrap() {
+        let kind = kinds
+            .iter()
+            .find(|kind| kind["properties"]["kind"]["const"] == input["kind"])
+            .unwrap_or_else(|| panic!("schema has no input kind {}", input["kind"]));
+        let mut required: Vec<&str> = kind["required"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|name| name.as_str())
+            .collect();
+        required.sort_unstable();
+        let fields: Vec<&str> = input
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(required, fields);
+    }
+}
+
+#[test]
+fn coverage_asks_for_a_tour_per_journey_and_an_empty_state_per_surface() {
+    let (manifest, env) = (unattended_manifest(), sample_env());
+    let met = CoverageRequirements::new()
+        .journeys(["first-piece"])
+        .surface("panel-canvas", [EmptyStateKind::NoDataYet])
+        .surface("panel-canvas", [])
+        .fixture_states(["canvas/empty"]);
+    let report = check_coverage_with(&manifest, &env, &met);
+    assert!(report.is_ok(), "{:?}", report.errors);
+
+    let unmet = CoverageRequirements::new()
+        .journeys(["export-a-piece"])
+        .surface(
+            "panel-canvas",
+            [EmptyStateKind::NoDataYet, EmptyStateKind::FilteredEmpty],
+        )
+        .surface("panel-inspector", [])
+        .surface("panel-unknown", [])
+        .fixture_states(["canvas/full"]);
+    // Nothing of this is asked for unless the app asks.
+    assert!(check_coverage(&manifest, &env).is_ok());
+    let missing = |surface: &str, kind| CoverageError::MissingEmptyState {
+        surface_id: surface.to_owned(),
+        kind,
+    };
+    let unknown = |kind: &str, id: &str| CoverageError::MissingRef {
+        context: "tour 'tour-first-piece'".to_owned(),
+        kind: kind.to_owned(),
+        target_id: id.to_owned(),
+    };
+    assert_eq!(
+        check_coverage_with(&manifest, &env, &unmet).errors,
+        [
+            CoverageError::MissingTourForJourney {
+                journey_id: "export-a-piece".to_owned()
+            },
+            unknown("journey_id", "first-piece"),
+            unknown("start_state", "canvas/empty"),
+            missing("panel-canvas", Some(EmptyStateKind::FilteredEmpty)),
+            missing("panel-inspector", None),
+            missing("panel-unknown", None),
+        ]
+    );
+}
+
+/// An app without a window: a guide, a catalogue, and input that is recorded.
+struct ScriptedApp {
+    guide: GuideController,
+    commands: Rc<Commands>,
+    inputs: Rc<RefCell<Vec<String>>>,
+}
+
+impl TourDriver for ScriptedApp {
+    fn guide(&self) -> GuideController {
+        self.guide.clone()
+    }
+    fn commands(&self) -> Rc<Commands> {
+        self.commands.clone()
+    }
+    fn apply_input(&mut self, input: &TourInputSpec) -> Result<(), String> {
+        if input.target.as_deref() == Some("Gone") {
+            return Err("nothing labelled 'Gone'".to_owned());
+        }
+        self.inputs.borrow_mut().push(input.to_string());
+        Ok(())
+    }
+}
+
+/// Runs the sample tour with a catalogue of these actions. "piece.add" and
+/// "piece.export" record their events when they have a handler.
+fn run_scripted(manifest: &GuideManifest, actions: Vec<Action>) -> (LiveTourReport, Vec<String>) {
+    let inputs: Rc<RefCell<Vec<String>>> = Rc::default();
+    let report = run_tour_live(manifest, "tour-first-piece", |state| {
+        assert_eq!(state, manifest.tours[0].start_state.as_deref());
+        let guide = GuideController::new(manifest.clone(), NoopGuideSink);
+        for (id, x) in [("btn-add", 40.0), ("btn-export", 150.0)] {
+            guide.report_anchor(anchor("main", id, x, 60.0, 96.0, 32.0, id));
+        }
+        let commands = Commands::new(actions, Vec::new());
+        let (blocked, performed) = (guide.clone(), guide.clone());
+        commands.set_gate(ActionGate {
+            key: 1,
+            live: Rc::new(|| true),
+            blocked: Rc::new(move |id| blocked.is_action_blocked(id)),
+            performed: Rc::new(move |id| {
+                performed.record_action(id);
+                let event = if id == "piece.add" {
+                    "event.piece_added"
+                } else {
+                    "event.exported"
+                };
+                performed.record_event(event);
+            }),
+        });
+        Ok(ScriptedApp {
+            guide,
+            commands: Rc::new(commands),
+            inputs: inputs.clone(),
+        })
+    });
+    let inputs = inputs.borrow().clone();
+    (report, inputs)
+}
+
+fn working(id: &str) -> Action {
+    Action::new(id, id).on_invoke(|| {})
+}
+
+#[test]
+fn a_live_tour_runs_from_the_manifest_alone() {
+    let manifest = unattended_manifest();
+    let actions = vec![working("piece.add"), working("piece.export")];
+    let (report, inputs) = run_scripted(&manifest, actions);
+    assert!(report.is_ok(), "{report}");
+    assert_eq!(
+        report.steps,
+        ["step-intro", "step-add", "step-check", "step-export"]
+    );
+    assert_eq!(
+        report.skipped,
+        ["step-optional"],
+        "its control is not there"
+    );
+    assert_eq!(report.journey_id.as_deref(), Some("first-piece"));
+    assert_eq!(report.start_state.as_deref(), Some("canvas/empty"));
+    assert_eq!(
+        inputs,
+        [
+            "type 'Sleeve' on 'Name'",
+            "select 'Cotton' on 'Fabric'",
+            "click on 'Add'",
+            "press 'Ctrl Enter'"
+        ]
+    );
+}
+
+#[test]
+fn a_live_tour_names_the_step_whose_action_has_no_handler() {
+    let manifest = unattended_manifest();
+    for (export, problem, text) in [
+        (
+            Some(Action::new("piece.export", "Export")),
+            ActionProblem::NoHandler,
+            "step 'step-export': action 'piece.export' has no handler",
+        ),
+        (
+            None,
+            ActionProblem::NotInCatalogue,
+            "step 'step-export': action 'piece.export' is not in the catalogue",
+        ),
+        (
+            Some(working("piece.export").disabled(Some("No printer"))),
+            ActionProblem::Disabled(Some("No printer".to_owned())),
+            "step 'step-export': action 'piece.export' is disabled: No printer",
+        ),
+    ] {
+        let actions = std::iter::once(working("piece.add"))
+            .chain(export)
+            .collect();
+        let (report, _) = run_scripted(&manifest, actions);
+        assert!(!report.is_ok() && !report.completed);
+        assert_eq!(
+            report.failures,
+            [TourFailure::MissingHandler {
+                step_id: "step-export".to_owned(),
+                action_id: "piece.export".to_owned(),
+                problem,
+            }]
+        );
+        assert_eq!(report.failures[0].to_string(), text);
+    }
+}
+
+#[test]
+fn a_live_tour_reports_what_else_can_go_wrong() {
+    let actions = || vec![working("piece.add"), working("piece.export")];
+    let first_failure = |change: fn(&mut TourSpec)| {
+        let mut manifest = unattended_manifest();
+        change(&mut manifest.tours[0]);
+        run_scripted(&manifest, actions()).0.failures[0].clone()
+    };
+    let step_id = || "step-add".to_owned();
+    assert_eq!(
+        first_failure(|tour| tour.steps[1].input = vec![TourInputSpec::click("Gone")]),
+        TourFailure::InputFailed {
+            step_id: step_id(),
+            input: "click on 'Gone'".to_owned(),
+            reason: "nothing labelled 'Gone'".to_owned(),
+        }
+    );
+    // Only an event moves the step on, and nothing says how to cause it.
+    assert_eq!(
+        first_failure(|tour| {
+            tour.steps[1].advance_on_action = None;
+            tour.steps[1].input.clear();
+        }),
+        TourFailure::MissingInput {
+            step_id: step_id(),
+            event_id: "event.piece_added".to_owned(),
+        }
+    );
+    // The input is done and the event still doesn't come.
+    assert_eq!(
+        first_failure(|tour| tour.steps[1].advance_on_action = None),
+        TourFailure::DidNotAdvance { step_id: step_id() }
+    );
+    assert_eq!(
+        first_failure(|tour| tour.steps[1].expected_event = Some("event.layout_changed".into())),
+        TourFailure::MissingEvent {
+            step_id: step_id(),
+            event_id: "event.layout_changed".to_owned(),
+        }
+    );
+
+    let manifest = unattended_manifest();
+    let closed = run_tour_live(&manifest, "tour-first-piece", |_| {
+        Err::<ScriptedApp, _>("no such state".to_owned())
+    });
+    assert_eq!(
+        closed.failures[0].to_string(),
+        "tour 'tour-first-piece': could not start from state 'canvas/empty': no such state"
+    );
+    let unknown = run_tour_live(&manifest, "nope", |_| -> Result<ScriptedApp, _> {
+        panic!("nothing to launch")
+    });
+    assert_eq!(
+        unknown.failures,
+        [TourFailure::UnknownTour {
+            tour_id: "nope".to_owned()
+        }]
+    );
 }

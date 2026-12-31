@@ -45,6 +45,14 @@ bytemuck = { version = "1", features = ["derive"] }
 pollster = "0.4"
 # The same wgpu 30 Slint links; adds WGSL shader input for the viewports.
 wgpu = { version = "30", default-features = false, features = ["wgsl"] }
+# The `testing` feature: Slint's testing backend with its software renderer, and the PNG encoder.
+i-slint-backend-testing = { git = "https://github.com/jethac/slint.git", rev = "c71810beba575bad15db040268a73f45c2323c57", optional = true, features = ["internal", "renderer-skia"] }
+png = { version = "0.18", optional = true }
+
+[features]
+# Launch fixture states without a display, drive them, run tours and capture PNGs
+# (`jethac_forge_slint::testing`). For dev-dependencies: it is no part of a shipped app.
+testing = ["dep:i-slint-backend-testing", "dep:png"]
 
 # The Windows spell checker (ISpellChecker). The version is the one wgpu already brings in.
 [target.'cfg(windows)'.dependencies]

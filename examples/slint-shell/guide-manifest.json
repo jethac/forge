@@ -106,7 +106,29 @@
       ],
       "shortcuts": [],
       "tour_ids": ["objects-tour"],
-      "empty_states": {}
+      "empty_states": {
+        "not_configured": {
+          "title": { "en": "No piece library connected" },
+          "description": { "en": "Pieces come from your piece library. Connect it to see them here." },
+          "primary_label": { "en": "Connect library" },
+          "primary_action_id": "library.connect",
+          "guide_topic_id": "objects-list-empty"
+        },
+        "no_data_yet": {
+          "title": { "en": "No pieces yet" },
+          "description": { "en": "This project is new. Add the starter pieces to begin." },
+          "primary_label": { "en": "Add starter pieces" },
+          "primary_action_id": "objects.add-starters",
+          "guide_topic_id": "objects-list-empty"
+        },
+        "filtered_empty": {
+          "title": { "en": "No matching pieces" },
+          "description": { "en": "The project has pieces, but the filter hides all of them." },
+          "primary_label": { "en": "Clear filter" },
+          "primary_action_id": "objects.clear-filter",
+          "guide_topic_id": "objects-list-empty"
+        }
+      }
     },
     {
       "id": "inspector",
@@ -122,7 +144,15 @@
       ],
       "shortcuts": [],
       "tour_ids": ["inspector-tour"],
-      "empty_states": {}
+      "empty_states": {
+        "permission_limited": {
+          "title": { "en": "View-only project" },
+          "description": { "en": "You can look at this piece but not change it." },
+          "primary_label": { "en": "Request edit access" },
+          "primary_action_id": "access.request-edit",
+          "guide_topic_id": "cannot-edit"
+        }
+      }
     },
     {
       "id": "bottom",
@@ -194,6 +224,8 @@
       "title": { "en": "Controls & Library" },
       "description": { "en": "Learn where shared controls, project settings, and command search live." },
       "practice_allowed": false,
+      "journey_id": "find-a-command",
+      "start_state": "library/populated",
       "steps": [
         {
           "id": "lib-primary",
@@ -224,7 +256,11 @@
           "terms": ["palette", "search", "shortcut", "ctrl k"],
           "action_prompt": { "en": "Press Ctrl K, or click Search commands." },
           "skip_if_unmounted": true,
-          "advance_on_event": "shell.palette_opened"
+          "advance_on_event": "shell.palette_opened",
+          "input": [
+            { "kind": "press", "value": "Ctrl K" },
+            { "kind": "press", "value": "Escape" }
+          ]
         }
       ]
     },
@@ -234,6 +270,8 @@
       "title": { "en": "3D Viewport" },
       "description": { "en": "Inspect the wgpu 3D scene and verify shading before export." },
       "practice_allowed": false,
+      "journey_id": "check-the-model",
+      "start_state": "library/populated",
       "steps": [
         {
           "id": "v3d-surface",
@@ -264,6 +302,8 @@
       "title": { "en": "2D Plan Viewport" },
       "description": { "en": "Review 2D drafting paths synchronized with the 3D scene." },
       "practice_allowed": false,
+      "journey_id": "read-the-plan",
+      "start_state": "library/populated",
       "steps": [
         {
           "id": "v2d-surface",
@@ -283,6 +323,8 @@
       "title": { "en": "Objects Outliner" },
       "description": { "en": "Browse pattern pieces and scene hierarchy." },
       "practice_allowed": false,
+      "journey_id": "find-a-piece",
+      "start_state": "library/dense",
       "steps": [
         {
           "id": "obj-panel",
@@ -293,6 +335,19 @@
           "body": { "en": "Every piece in the project. Type in the filter to narrow the list." },
           "terms": ["objects", "hierarchy", "outliner"],
           "skip_if_unmounted": true
+        },
+        {
+          "id": "obj-filter",
+          "kind": "action",
+          "anchor_id": "panel-objects",
+          "panel_id": "objects",
+          "title": { "en": "Narrow the list" },
+          "body": { "en": "The filter matches any part of a name." },
+          "action_prompt": { "en": "Type part of a piece's name, such as sleeve." },
+          "terms": ["filter", "find a piece", "search pieces"],
+          "advance_on_event": "app.pieces_filtered",
+          "input": [{ "kind": "type", "target": "Filter pieces", "value": "sleeve" }],
+          "skip_if_unmounted": true
         }
       ]
     },
@@ -302,6 +357,8 @@
       "title": { "en": "Inspector (Practice Mode)" },
       "description": { "en": "Safely test seam allowance edits in a discardable sandbox." },
       "practice_allowed": true,
+      "journey_id": "edit-a-piece",
+      "start_state": "library/populated",
       "steps": [
         {
           "id": "insp-seam",
@@ -332,6 +389,8 @@
       "title": { "en": "Activity & Export" },
       "description": { "en": "Export deliverables, trigger toasts, and switch themes." },
       "practice_allowed": false,
+      "journey_id": "export-the-project",
+      "start_state": "library/populated",
       "steps": [
         {
           "id": "bot-export",
@@ -343,7 +402,11 @@
           "action_prompt": { "en": "Click Export…, then Export in the dialog." },
           "terms": ["export", "svg", "download", "save"],
           "skip_if_unmounted": true,
-          "advance_on_event": "app.exported"
+          "advance_on_event": "app.exported",
+          "input": [
+            { "kind": "click", "target": "Export…" },
+            { "kind": "click", "target": "Export" }
+          ]
         },
         {
           "id": "bot-theme",
@@ -365,6 +428,8 @@
       "title": { "en": "Finding help" },
       "description": { "en": "Help always describes the panel you are using." },
       "practice_allowed": false,
+      "journey_id": "get-help",
+      "start_state": "library/populated",
       "steps": [
         {
           "id": "help-open",
@@ -374,6 +439,7 @@
           "body": { "en": "Help describes the panel you last worked in, with its tasks and tours." },
           "action_prompt": { "en": "Click ? or press the ? key." },
           "advance_on_event": "shell.help_opened",
+          "input": [{ "kind": "press", "value": "?" }],
           "terms": ["help", "question", "stuck"],
           "skip_if_unmounted": true
         }
@@ -385,6 +451,8 @@
       "title": { "en": "Moving panels" },
       "description": { "en": "Arrange panels, pop them out, and save the result." },
       "practice_allowed": false,
+      "journey_id": "arrange-the-workspace",
+      "start_state": "fresh",
       "steps": [
         {
           "id": "dock-open",
@@ -394,6 +462,7 @@
           "body": { "en": "Drag a panel tab to move it, or out of the window to pop it out. Save the arrangement here." },
           "action_prompt": { "en": "Click Layouts to open the saved layouts." },
           "advance_on_event": "shell.layouts_opened",
+          "input": [{ "kind": "click", "target": "Layouts" }],
           "terms": ["dock", "layout", "detach", "save layout"],
           "skip_if_unmounted": true
         }
@@ -465,32 +534,22 @@
   ],
   "empty_states": {
     "not_configured": {
-      "title": { "en": "No piece library connected" },
-      "description": { "en": "Pieces come from your piece library. Connect it to see them here." },
+      "title": { "en": "Not set up yet" },
+      "description": { "en": "This panel needs the piece library. Connect it to go on." },
       "primary_label": { "en": "Connect library" },
-      "primary_action_id": "library.connect",
-      "guide_topic_id": "objects-list-empty"
+      "primary_action_id": "library.connect"
     },
     "no_data_yet": {
-      "title": { "en": "No pieces yet" },
-      "description": { "en": "This project is new. Add the starter pieces to begin." },
-      "primary_label": { "en": "Add starter pieces" },
-      "primary_action_id": "objects.add-starters",
-      "guide_topic_id": "objects-list-empty"
+      "title": { "en": "Nothing here yet" },
+      "description": { "en": "This project is new." }
     },
     "filtered_empty": {
-      "title": { "en": "No matching pieces" },
-      "description": { "en": "The project has pieces, but the filter hides all of them." },
-      "primary_label": { "en": "Clear filter" },
-      "primary_action_id": "objects.clear-filter",
-      "guide_topic_id": "objects-list-empty"
+      "title": { "en": "No matches" },
+      "description": { "en": "The filter hides everything in this panel." }
     },
     "permission_limited": {
-      "title": { "en": "View-only project" },
-      "description": { "en": "You can look at this piece but not change it." },
-      "primary_label": { "en": "Request edit access" },
-      "primary_action_id": "access.request-edit",
-      "guide_topic_id": "cannot-edit"
+      "title": { "en": "View only" },
+      "description": { "en": "You can look at this but not change it." }
     }
   }
 }

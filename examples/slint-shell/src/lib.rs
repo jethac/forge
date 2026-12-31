@@ -1,6 +1,8 @@
 //! The application behind the slint-shell example, as a library so that
 //! `tests/` can launch the real thing: its windows, docks, commands and guide.
 
+pub mod fixtures;
+
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -12,6 +14,7 @@ use jethac_forge_slint::docking::{
     Axis, DockLayout, DockNode, DockPanelSpec, DockSplit, DockTabs, DockingRegistration,
     NamedSlotWidths, create_named_slot_layout, resize_split,
 };
+use jethac_forge_slint::fixture::Clock;
 use jethac_forge_slint::gpu::{GpuContext, wgpu};
 use jethac_forge_slint::guide::{GuideController, GuideManifest, PracticeHook};
 use jethac_forge_slint::preferences::JsonFilePreferenceStore;
@@ -48,13 +51,33 @@ pub const PANELS: [(&str, &str, bool); 6] = [
 
 /// Events the application records for the guide, beside the shell's own.
 pub const EVENT_EXPORTED: &str = "app.exported";
-pub const APP_EVENTS: [&str; 1] = [EVENT_EXPORTED];
+pub const EVENT_FILTERED: &str = "app.pieces_filtered";
+pub const APP_EVENTS: [&str; 2] = [EVENT_EXPORTED, EVENT_FILTERED];
+
+/// What people come to the application to do. Every journey has a tour.
+pub const JOURNEYS: [&str; 8] = [
+    "find-a-command",
+    "check-the-model",
+    "read-the-plan",
+    "find-a-piece",
+    "edit-a-piece",
+    "export-the-project",
+    "get-help",
+    "arrange-the-workspace",
+];
 
 const STARTER_PIECES: [&str; 4] = ["Front panel", "Back panel", "Sleeve", "Collar"];
 
 pub fn guide_manifest() -> GuideManifest {
     GuideManifest::from_json_str(include_str!("../guide-manifest.json"))
         .expect("examples/slint-shell/guide-manifest.json must be valid")
+}
+
+fn time_of_day(time: std::time::SystemTime) -> String {
+    let minutes = time
+        .duration_since(std::time::SystemTime::UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs() / 60 % (24 * 60));
+    format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
 fn panels() -> Vec<DockPanelSpec> {
@@ -470,6 +493,8 @@ pub struct App {
     pub gpu: Option<GpuContext>,
     /// Where settings, layouts and guide progress are stored.
     pub data_dir: PathBuf,
+    /// Where the application reads the time.
+    pub clock: Clock,
     pub dark: Rc<Cell<bool>>,
     pub guide: RefCell<Option<GuideController>>,
     pub windows: RefCell<Vec<OpenWindow>>,
@@ -478,9 +503,19 @@ pub struct App {
 
 impl App {
     pub fn new(gpu: Option<GpuContext>, data_dir: PathBuf, dark: bool) -> Rc<Self> {
+        Self::with_clock(gpu, data_dir, dark, Clock::System)
+    }
+
+    pub fn with_clock(
+        gpu: Option<GpuContext>,
+        data_dir: PathBuf,
+        dark: bool,
+        clock: Clock,
+    ) -> Rc<Self> {
         Rc::new(Self {
             gpu,
             data_dir,
+            clock,
             dark: Rc::new(Cell::new(dark)),
             guide: RefCell::default(),
             windows: RefCell::default(),
@@ -790,6 +825,7 @@ fn factory(app: Rc<App>) -> WindowFactory {
             } else {
                 "Main window".into()
             });
+            window.set_opened_at(format!("Opened {} UTC", time_of_day(app.clock.now())).into());
             // A new window starts from what the main one shows.
             if let Some(main) = app.windows.borrow().first() {
                 WindowEdits::read(&main.hosted.window).write(&window);
@@ -824,6 +860,9 @@ fn factory(app: Rc<App>) -> WindowFactory {
             window.on_filter_changed(move || {
                 if let (Some(app), Some(window)) = (filter_app.upgrade(), weak.upgrade()) {
                     app.show_project(&window);
+                    if !window.get_object_filter().is_empty() {
+                        app.record_event(EVENT_FILTERED);
+                    }
                 }
             });
             // The guide hears about an export when it has happened, not when

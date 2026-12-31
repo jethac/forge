@@ -34,6 +34,9 @@ export global ShellViewports {
     /// Bumped by Rust after installing the handlers: every viewport reports
     /// its size again (the first report can precede them).
     in property <int> size-request;
+    /// Why the window's viewports are not drawn. Set, it is written across every
+    /// viewport that has no frame, so that a capture never shows a blank one.
+    in property <string> placeholder;
 }
 
 /// `viewportControlStyle`: the raised buttons over a viewport.
@@ -101,6 +104,20 @@ component ViewportSurface inherits Rectangle {
         preferred-width: 0px;
         preferred-height: 0px;
         accessible-role: none;
+    }
+    if root.frame.id == "" && ShellViewports.placeholder != "": Rectangle {
+        background: Theme.color.surface-sunken;
+        border-width: 1px;
+        border-color: Theme.color.border-strong;
+        accessible-role: text;
+        accessible-label: root.label + " placeholder: " + ShellViewports.placeholder;
+        VerticalLayout {
+            alignment: center;
+            padding: 16px;
+            spacing: 4px;
+            Paragraph { text: root.label + " placeholder"; horizontal-alignment: center; font-weight: 650; }
+            Paragraph { text: ShellViewports.placeholder; horizontal-alignment: center; color: Theme.color.text-muted; }
+        }
     }
     keys := FocusScope {
         accessible-role: groupbox;

@@ -195,3 +195,17 @@ jobs:
         env:
           SLINT_WGPU_CPU: "1"
       - run: cargo +stable clippy --workspace --all-targets --locked -- -D warnings
+      # Every fixture state of the example, in both themes and at both sizes. No display and
+      # no xvfb: the viewports are drawn by Mesa's software Vulkan driver. The command says
+      # which path it used, and `software` makes it fail rather than draw placeholders.
+      # `--workspace` reuses what the tests built; `cargo run -p` would pick other features.
+      - name: Capture the example's fixture states
+        run: |
+          cargo +stable build --workspace --locked --example capture
+          target/debug/examples/capture --out target/capture --viewports software
+      - name: Upload the captures
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: slint-shell-captures
+          path: crates/tools-frontend-slint/target/capture/*.png
+          if-no-files-found: error

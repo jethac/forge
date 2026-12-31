@@ -287,6 +287,78 @@ have buttons call `ShellCommands.invoke(id)`.
 `HonestEmptyState { panel-id; kind; }` takes its text and button from the
 manifest. Set `compact: true` in short panels so that the button stays in view.
 
+A manifest can also carry what an unattended run needs. All three fields are
+optional, and the guide a person sees ignores them:
+
+| Field | On | Meaning |
+| --- | --- | --- |
+| `journey_id` | tour | The user journey it covers, from the application's own list |
+| `start_state` | tour | The fixture state it starts from (absent: the first registered) |
+| `input` | `action` step | What a person does there, in order: `{ "kind": "click", "target" }`, `{ "kind": "type", "target", "value" }`, `{ "kind": "select", "target", "value" }` or `{ "kind": "press", "value": "Ctrl K" }` |
+
+`target` is a control's accessible name. A step with `advance_on_action` and no
+`input` runs that action from the catalogue; a step that waits only for an event
+needs `input`.
+
+`check_coverage_with(&manifest, &env, &requirements)` is `check_coverage` plus
+what the application asks for: `CoverageRequirements::new().journeys(..)` (each
+needs a tour), `.surface(panel_id, kinds)` (each needs its own `empty_states`
+entry on that panel) and `.fixture_states(..)` (each `start_state` must be one).
+
+### Fixture states, unattended tours and captures
+
+A `fixture::FixtureRegistry` names the states an application can be launched
+into. Each is a closure that loads synthetic data and does any follow-up. A
+launch gets a new temporary data directory, a fixed time
+(`FixtureEnv::now`, 2026-01-15 09:41 UTC) and a seeded `FixtureEnv::rng`; the
+directory goes when the launch is dropped. The time and seed are only offered:
+the application has to read them instead of its own clock. The application
+implements `fixture::FixtureApp` to say which windows, guide and commands it has.
+
+```rust
+let states = FixtureRegistry::new()
+    .state("fresh", "The first launch", |_, _| Ok(()))
+    .state("library/populated", "The starter pieces", |app: &MyApp, env| app.load(starters(env)));
+let (fixture, rest) = FixtureCommand::parse(std::env::args().skip(1))?;
+```
+
+`FixtureCommand` reads `--list-states` and `--fixture --state <name>`
+(`--fixture` alone is the first state) and hands back the other arguments.
+
+The `testing` feature adds what runs without a display. Enable it as a
+dev-dependency; it brings in Slint's testing backend.
+
+- `testing::Headless::launch(&states, Some("library/populated"), (840.0, 540.0), open)`
+  opens a state and drives it by accessible name: `click`, `type_text`,
+  `select`, `press`, `find`, `snapshot`. One launch at a time per thread.
+- `testing::run_tour(&states, &manifest, tour_id, size, open)` carries a tour out
+  with that input, from its `start_state`. It fails when an action has no
+  handler, is disabled or doesn't advance the step, when an `expected_event`
+  never comes, and when the card covers its target or leaves the window.
+  `guide::run_tour_live` is the same runner over your own `TourDriver`.
+- `testing::capture(registry, open, &options)` writes every state, in both
+  themes, at 1280x800 (`<state>-<theme>.png`) and 840x540
+  (`<state>-<theme>-840x540.png`), at scale 1 unless told otherwise. A `/` in a
+  state name becomes `-`.
+
+Skia's software renderer can't show a GPU texture, so for a capture the
+viewports render on a software Vulkan adapter and are copied into the picture.
+With `--viewports auto`, a machine without such an adapter gets a labelled
+placeholder in each viewport instead, and the last lines of output say which it
+was. `--viewports software` fails instead of falling back.
+
+`examples/slint-shell` uses all of it (`src/fixtures.rs`, `examples/capture.rs`,
+`tests/fixtures.rs`, `tests/guide_coverage.rs`). From this directory:
+
+```sh
+cargo run -p slint-shell-example -- --list-states
+cargo run -p slint-shell-example -- --fixture --state library/dense          # needs a display
+cargo run -p slint-shell-example --example capture -- --out target/capture   # needs neither display nor GPU
+```
+
+CI runs the capture with `--viewports software` and keeps the PNGs as the
+`slint-shell-captures` artifact.
+
 ### GPU device and viewports
 
 The host creates the wgpu 30 instance, adapter, device and queue

@@ -194,6 +194,28 @@ pub trait ViewportSink {
     fn request_redraw(&self);
 }
 
+/// How a rendered viewport reaches the window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FrameTransfer {
+    /// Slint samples the texture on the shared device. Needs Slint to render
+    /// with that device.
+    #[default]
+    Texture,
+    /// The pixels are read back and handed over as an image, for windows that
+    /// Slint draws in software (tests and captures). It waits for the device.
+    Pixels,
+}
+
+thread_local! {
+    static DEFAULT_TRANSFER: std::cell::Cell<FrameTransfer> = const { std::cell::Cell::new(FrameTransfer::Texture) };
+}
+
+/// Sets the transfer of the hosts created on this thread from now on. Called
+/// where the thread's Slint renderer is chosen, so the app's own code need not know.
+pub fn set_default_frame_transfer(transfer: FrameTransfer) {
+    DEFAULT_TRANSFER.set(transfer);
+}
+
 type Callback<T> = Rc<RefCell<Option<Box<dyn Fn(&T)>>>>;
 
 fn callback<T>() -> Callback<T> {
@@ -290,6 +312,7 @@ impl Drop for HostState {
 
 struct HostState {
     gpu: GpuContext,
+    transfer: FrameTransfer,
     slots: BTreeMap<String, Slot>,
     sink: Box<dyn ViewportSink>,
     dirty: Vec<String>,
@@ -309,6 +332,7 @@ impl ViewportHost {
         Self {
             state: Rc::new(RefCell::new(HostState {
                 gpu,
+                transfer: DEFAULT_TRANSFER.get(),
                 slots: BTreeMap::new(),
                 sink: Box::new(sink),
                 dirty: Vec::new(),
@@ -507,6 +531,7 @@ fn flush(state: &Rc<RefCell<HostState>>) {
     let mut host = state.borrow_mut();
     let scale = host.sink.scale_factor().max(0.1);
     let gpu = host.gpu.clone();
+    let transfer = host.transfer;
     for id in dirty {
         let started = std::time::Instant::now();
         let Some(slot) = host.slots.get_mut(&id) else {
@@ -526,7 +551,9 @@ fn flush(state: &Rc<RefCell<HostState>>) {
             .is_none_or(|target| target.width != width || target.height != height)
         {
             let target = Target::new(&gpu, width, height);
-            slot.image = slint::Image::try_from(target.texture.clone()).unwrap_or_default();
+            if transfer == FrameTransfer::Texture {
+                slot.image = slint::Image::try_from(target.texture.clone()).unwrap_or_default();
+            }
             slot.target = Some(target);
         }
         let target = slot.target.as_ref().expect("target");
@@ -571,6 +598,12 @@ fn flush(state: &Rc<RefCell<HostState>>) {
                 };
                 view.renderer.render(target, &view.scene, &frame);
             }
+        }
+        if transfer == FrameTransfer::Pixels {
+            let pixels = target.read_pixels(&gpu);
+            slot.image = slint::Image::from_rgba8_premultiplied(
+                slint::SharedPixelBuffer::clone_from_slice(&pixels, target.width, target.height),
+            );
         }
         host.last_render.insert(id, started.elapsed());
     }

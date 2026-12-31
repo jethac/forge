@@ -4,6 +4,7 @@
 mod support;
 
 use jethac_forge_slint::docking::panel_ids;
+use jethac_forge_slint::guide::EmptyStateKind;
 use slint::ComponentHandle;
 use slint::platform::Key;
 use slint_shell_example::{WindowEdits, guide_manifest};
@@ -371,13 +372,15 @@ fn practice_blocks_jobs_everywhere_and_restores_everything() {
 fn each_empty_state_says_why_and_its_button_fixes_it() {
     let running = launch_ready(1280.0, 800.0);
     let window = running.window("main");
-    let states = guide_manifest().empty_states;
-    let title =
-        |spec: &jethac_forge_slint::guide::EmptyStateSpec| spec.title.resolve("en").to_owned();
-    let not_configured = title(&states.not_configured);
-    let no_data = title(&states.no_data_yet);
-    let filtered = title(&states.filtered_empty);
-    let limited = title(&states.permission_limited);
+    let manifest = guide_manifest();
+    let title = |panel, kind| {
+        let state = manifest.empty_state(kind, Some(panel));
+        state.title.resolve("en").to_owned()
+    };
+    let not_configured = title("objects", EmptyStateKind::NotConfigured);
+    let no_data = title("objects", EmptyStateKind::NoDataYet);
+    let filtered = title("objects", EmptyStateKind::FilteredEmpty);
+    let limited = title("inspector", EmptyStateKind::PermissionLimited);
     for state in [&not_configured, &no_data, &filtered, &limited] {
         assert!(!running.shows(state), "{state} on a fresh launch");
     }
