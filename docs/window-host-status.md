@@ -6,7 +6,7 @@ The native Tauri 2 plugin is implemented in `crates/tools-frontend-host-tauri`. 
 
 ```rust
 tauri::Builder::default()
-    .plugin(tools_frontend_host_tauri::init())
+    .plugin(jethac_forge_host_tauri::init())
 ```
 
 Add this capability permission to the app, for both initial and generated windows:

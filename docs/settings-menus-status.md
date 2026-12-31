@@ -2,7 +2,7 @@
 
 ## Public exports
 
-`@tools-frontend/ui` now exports:
+`@jethac/forge/ui` now exports:
 
 - `MenuBar`, `MenuDefinition`, `MenuItem`, `MenuActionItem`, `MenuSeparatorItem`, and `MenuSubmenuItem`.
 - `SettingsScreen`, `SettingsScreenProps`, `SettingsRegistration`, `SettingsCategory`, all field definitions, scope/value/draft types, and `SettingsAppearanceBinding`.

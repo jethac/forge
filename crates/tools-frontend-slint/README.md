@@ -44,23 +44,41 @@ The components are a Slint library that the application compiles into its own
 windows. The Rust side drives the library's globals through the
 `shell_window!` macro.
 
-`build.rs`:
+Slint apps need **Rust 1.96 or newer**, the `rust-version` of
+`jethac-forge-slint` and of the Slint fork it uses. The examples declare 1.95
+but depend on that crate, so they need 1.96 too; the root workspace's 1.85
+covers only the crates that don't use Slint.
+
+`build.rs` (the same file as
+[`examples/slint-shell/build.rs`](../../examples/slint-shell/build.rs)):
 
 ```rust
-let ui = std::path::PathBuf::from(std::env::var_os("DEP_JETHAC_FORGE_SLINT_UI").unwrap());
-let config = slint_build::CompilerConfiguration::new()
-    .with_library_paths(std::collections::HashMap::from([("forge".to_string(), ui)]));
-slint_build::compile_with_config("ui/app.slint", config).unwrap();
+fn main() {
+    // Registered by jethac-forge-slint's build script (`links`).
+    let ui = std::path::PathBuf::from(
+        std::env::var_os("DEP_JETHAC_FORGE_SLINT_UI")
+            .expect("jethac-forge-slint exports its Slint library"),
+    );
+    let config = slint_build::CompilerConfiguration::new()
+        .with_library_paths(std::collections::HashMap::from([("forge".to_string(), ui)]))
+        .with_style("fluent".into())
+        // The tests find controls by their accessible names.
+        .with_debug_info(true);
+    slint_build::compile_with_config("ui/app.slint", config).expect("compile the example UI");
+}
 ```
+
+The debug info is what lets tests find controls by their accessible names
+(`ElementHandle`); without it those lookups find nothing.
 
 `ui/app.slint`:
 
 ```slint
 import { WorkspaceShell, Panel, Label } from "@forge";
-// The globals and structs the Rust side drives must be exported from the
-// root file. Export exactly these: `export *` would also export components
-// such as MenuBar, which this Slint revision can't generate as roots.
-export { Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame } from "@forge";
+// The globals, structs and enums the Rust side drives must be exported from the
+// root file. Export these by name: `export *` builds, but it warns about every
+// component that isn't a window and generates WorkspaceShell as a second window.
+export { EditorMark, MarkStyle, Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame, GuideEmptyKind, GuideEmptyStateView, GuideStepKind, GuideCardSide, GuideShortcut, GuideRoleOption, GuideChecklistItem, GuideTourSummary, GuideTopicItem, GuideHelpTask, GuideBeaconView, GuideSpotlightView, ShellGuide } from "@forge";
 
 export component AppWindow inherits WorkspaceShell {
     title-text: "Atelier";
@@ -247,7 +265,10 @@ slint::run_event_loop()?;
 
 `install_guide(&window, id, manifest, store)` opens the in-app guide in a
 window, and `attach_guide_window` adds each further one; both need
-`guide_window!(AppWindow)`. Call them after `set_commands`. From then on the
+`guide_window!(AppWindow)`. Call them before or after `set_commands`: the two
+set different callbacks, and `set_commands` can be called again later. Do both
+before the window is used, and call `attach_dock` once `install_dock` has
+returned the dock. From then on the
 window reports its own size, anchors, active panel and every action run through
 its command catalogue. The application adds what only it knows:
 
@@ -447,8 +468,8 @@ the measurements, the limits and the fork changes still wanted.
   Text that arrives inside a tag (a middle-click paste on Linux, a drop) is
   moved to just after it. Limit: the marks must be current, so update `decorations` in `edited` as for any decoration.
   Backspace also removes an emoji made of several characters (a flag, a
-  family, a skin tone) whole. Every app's root `.slint` file must now export `EditorMark`
-  and `MarkStyle`, used or not, because `ShellRuntime` names them.
+  family, a skin tone) whole. `EditorMark` and `MarkStyle` are generated in every
+  app, used or not, because `ShellRuntime` names them.
 - **Spell checking** is `jethac_forge_slint::spell`. Hold a
   `SpellSession::for_language("en-GB")` per editor (`None` when the system
   has no checker for the language). In `edited`, add `session.marks(text)`

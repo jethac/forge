@@ -62,6 +62,8 @@ To preserve binary wire compatibility, frozen release manifests, and existing Py
 | FlatBuffers wire namespaces | `tools-frontend/artifacts/v1`, `tools-frontend/runtime/v1`, `tools-frontend/geometry/v1`, `tools-frontend/common/v1`, `ToolsFrontend.*` | Binary schema/wire compatibility across Rust, TypeScript, and Python. |
 | Python import packages | `tools_frontend_contracts`, `tools_frontend_worker`, `tools_frontend_documents`, `tools_frontend_artifact_contracts`, `tools_frontend_geometry_contracts` | Avoids breaking Python workers and tooling importing through the npm subpath entrypoints. |
 | Tauri plugin ID & storage key | Plugin ID `tools-frontend-host`, Cargo `links = "tauri-plugin-tools-frontend-host"`, capability `tools-frontend-host:default`, browser storage prefix `tools-frontend-host:` | Runtime IPC and persisted recovery-state compatibility. |
+| React CSS classes and variables | `atelier-*`, `--atelier-*` | Consuming apps style against them. |
+| Browser storage keys | `tools-frontend:settings:<appId>:v<version>`, `tools-frontend:operation-journal:v1:*` | Renaming them would lose saved settings and pending operations. |
 | Environment variables | `TOOLS_FRONTEND_WORKER_PACKAGE`, `TOOLS_FRONTEND_PYTHON`, `TOOLS_FRONTEND_FIXTURE_TRACE` | Shared between CI and Rust subprocess tests. |
 | Private workspace packages | `@tools-frontend/*`, `@jethac/tools-frontend-host` | Marked `"private": true`; never published or imported by external consumers. |
 

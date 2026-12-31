@@ -11,14 +11,20 @@
 //! ```ignore
 //! let ui = std::path::PathBuf::from(std::env::var_os("DEP_JETHAC_FORGE_SLINT_UI").unwrap());
 //! let config = slint_build::CompilerConfiguration::new()
-//!     .with_library_paths(std::collections::HashMap::from([("forge".to_string(), ui)]));
+//!     .with_library_paths(std::collections::HashMap::from([("forge".to_string(), ui)]))
+//!     .with_style("fluent".into())
+//!     // Tests find controls by their accessible names.
+//!     .with_debug_info(true);
 //! slint_build::compile_with_config("ui/app.slint", config).unwrap();
 //! ```
 //!
-//! The root `.slint` file re-exports the library (`export * from "@forge";`)
-//! so the shell's globals and structs exist in the generated Rust code, and
-//! the Rust side implements [`ShellWindow`] for the generated window with
-//! [`shell_window!`].
+//! The root `.slint` file exports the shell's globals, structs and enums by
+//! name, so that they exist in the generated Rust code: copy the
+//! `export { .. } from "@forge";` list of `examples/slint-shell/ui/app.slint`.
+//! Avoid `export * from "@forge";`: it builds, but it warns about every
+//! component that isn't a window and generates `WorkspaceShell` as a second
+//! window type. The Rust side implements [`ShellWindow`] for the generated
+//! window with [`shell_window!`].
 
 pub mod commands;
 pub mod docking;
@@ -276,7 +282,8 @@ pub fn sync_model<T: Clone + PartialEq + 'static>(
 }
 
 /// Implements [`ShellWindow`] for a generated window type. The window's root
-/// `.slint` file must re-export the library: `export * from "@forge";`.
+/// `.slint` file must export the shell's globals, structs and enums, by name
+/// rather than with `export *`; see the [crate documentation](crate).
 #[macro_export]
 macro_rules! shell_window {
     ($window:ty) => {
@@ -1036,8 +1043,9 @@ macro_rules! shell_window {
     };
 }
 
-/// Guide Kit operations on a generated window whose root `.slint` file
-/// re-exports `@forge` (`export * from "@forge";`). Implement it with
+/// Guide Kit operations on a generated window whose root `.slint` file exports
+/// `ShellGuide` and the `Guide*` structs and enums from `@forge` by name (rather
+/// than with `export *`; see the [crate documentation](crate)). Implement it with
 /// [`guide_window!`].
 pub trait GuideWindow: slint::ComponentHandle + 'static {
     /// Marks `ShellGuide` as available and assigns this window's ID.

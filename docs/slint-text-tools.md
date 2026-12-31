@@ -104,7 +104,7 @@ scene := ProseEditor {
 ```
 
 ```rust
-use tools_frontend_slint::marks::{self, Mark, MarkColors, MarkKind};
+use jethac_forge_slint::marks::{self, Mark, MarkColors, MarkKind};
 
 let colors = MarkColors::from(theme.palette());
 let found: Vec<Mark> = find_marks(&text);          // the app's own QA and glossary passes
@@ -475,7 +475,7 @@ revision. The other fork rows are not started.
 | 7 | Redo left the caret before the text; Ctrl+Shift+Z did nothing on Windows | Both | Redo caret fixed in the fork; `ProseEditor` maps Ctrl+Shift+Z | Done (fork PR #80, shell) |
 | 8 | Action shortcuts were display only | Both | Fixed: `ShellCommands.shortcut`, `shortcuts.rs` | Done (shell) |
 | 9 | `TextArea` can't scroll | Both | Use `ProseEditor` | Done (shell) |
-| 10 | No spell checking | Both | `tools_frontend_slint::spell`: the Windows spell checker (`ISpellChecker`) on Windows and a Hunspell dictionary elsewhere, as squiggle decorations with corrections, Add and Ignore in the editor's context menu. One language per editor; text in scripts without word spaces is never checked. Checked with the real mouse against the Windows checker (`spell.txt`). Cost with the Windows checker: 217 ms for a 6,000-word scene once, then about 5 to 8 ms per key for the paragraph being edited (measured on a busy machine). The Hunspell path has unit tests on a small dictionary only: it has not run against a system dictionary on Linux or macOS | Done (shell) |
+| 10 | No spell checking | Both | `jethac_forge_slint::spell`: the Windows spell checker (`ISpellChecker`) on Windows and a Hunspell dictionary elsewhere, as squiggle decorations with corrections, Add and Ignore in the editor's context menu. One language per editor; text in scripts without word spaces is never checked. Checked with the real mouse against the Windows checker (`spell.txt`). Cost with the Windows checker: 217 ms for a 6,000-word scene once, then about 5 to 8 ms per key for the paragraph being edited (measured on a busy machine). The Hunspell path has unit tests on a small dictionary only: it has not run against a system dictionary on Linux or macOS | Done (shell) |
 | 11 | Variable-height grid rows untested | Housecat | Fixed-height rows and an active-segment editor | Apps |
 | 12 | Tags are text, not atomic chips, inside an editor | Housecat | Atomic marks (`Mark::atomic()`): the caret steps over the tag, a selection takes all of it, Backspace and Delete remove all of it in one undo step. The tag is still text in the document, drawn as a box. Checked with real keys and the real mouse (`tags.txt`). Replace all can still change text inside a tag | Done (shell) |
 | 13 | No ellipsis on one-line marked text | Housecat | `overflow: elide` on `StyledText` | Fork |

@@ -3,7 +3,7 @@
 `DockWorkspace` accepts presentation-only commands from its host application. The command is not a routing or ownership API; the workspace applies it only to panels that are registered and currently owned by that workspace.
 
 ```tsx
-import type { DockCommand, DockCommandResult } from "@tools-frontend/ui";
+import type { DockCommand, DockCommandResult } from "@jethac/forge/ui";
 
 const command: DockCommand = {
   requestId: "route-42", // non-empty ASCII, at most 128 bytes; unique while mounted

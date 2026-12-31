@@ -1,8 +1,11 @@
 // @forge: the Slint shell library. Register it in the app's build.rs:
-//   with_library_paths(HashMap::from([("forge".into(), PathBuf::from(env!("DEP_JETHAC_FORGE_SLINT_UI")))]))
+//   with_library_paths(HashMap::from([("forge".to_string(), PathBuf::from(std::env::var_os("DEP_JETHAC_FORGE_SLINT_UI").unwrap()))]))
 // and import with `import { Theme, Panel, ... } from "@forge";`.
-// The app's root file must re-export the library so the globals and structs
-// the Rust side drives are generated: `export * from "@forge";`.
+// The app's root file must export, by name, the globals, structs and enums the
+// Rust side drives, so that they are generated: copy the `export { .. }` list
+// of examples/slint-shell/ui/app.slint. Not `export * from "@forge";`: it builds,
+// but it warns about every component that isn't a window and generates
+// WorkspaceShell as a second window type.
 export { Theme, Palette, Tokens } from "theme/theme.slint";
 export { Icons, Icon } from "icons.slint";
 export { Label, Paragraph, FontMetrics, TextPlacement } from "text.slint";
