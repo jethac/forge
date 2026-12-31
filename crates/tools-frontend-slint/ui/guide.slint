@@ -1,0 +1,1617 @@
+// Guide Kit: anchors, non-focus-trapping spotlight tours, beacons, practice banner,
+// checklist card, contextual help drawer, Guide Hub, first-run dialog, and honest empty states.
+// Built strictly on Theme design tokens (zero colour literals).
+import { Theme } from "theme/theme.slint";
+import { Icon, Icons } from "icons.slint";
+import { Label, Paragraph } from "text.slint";
+import { FocusRing, ButtonFocus, IconButton, FitScrollArea } from "primitives.slint";
+import { Button, ButtonVariant, ControlSize } from "controls.slint";
+import { Badge, BadgeTone, Banner, BannerTone, Card, EmptyState } from "badges.slint";
+import { SearchInput } from "palette.slint";
+import { SegmentedControl } from "navigation.slint";
+import { Modal, ModalSize, DialogAction, DialogButtonKind } from "dialogs.slint";
+
+/// Semantic reason an area is empty (`HonestEmptyState`).
+export enum GuideEmptyKind { not-configured, no-data-yet, filtered-empty, permission-limited }
+
+/// Kind of spotlight tour step.
+export enum GuideStepKind { info, action, check }
+
+/// Side of the anchor where the spotlight card prefers to sit.
+export enum GuideCardSide { right, left, bottom, top, center }
+
+/// A keyboard shortcut entry shown in the Help drawer and Guide Hub.
+export struct GuideShortcut {
+    keys: string,
+    description: string,
+}
+
+/// A selectable role focus option shown during first-run and in the Guide Hub.
+export struct GuideRoleOption {
+    id: string,
+    label: string,
+    description: string,
+    layout-id: string,
+}
+
+/// A single starter task item in the event-driven checklist.
+export struct GuideChecklistItem {
+    id: string,
+    title: string,
+    summary: string,
+    completed: bool,
+    tour-id: string,
+    action-id: string,
+    kind: string,
+}
+
+/// Summary metadata for a guided tour.
+export struct GuideTourSummary {
+    id: string,
+    title: string,
+    description: string,
+    step-count: int,
+    completed: bool,
+    practice: bool,
+}
+
+/// A problem-phrased help topic / Q&A entry.
+export struct GuideTopicItem {
+    id: string,
+    question: string,
+    answer: string,
+    tour-id: string,
+    anchor-id: string,
+    action-id: string,
+    terms: string,
+}
+
+/// A common task row inside the contextual `?` Help drawer.
+export struct GuideHelpTask {
+    label: string,
+    action-id: string,
+    tour-id: string,
+    anchor-id: string,
+}
+
+/// A dismissable contextual beacon anchored to a control in a window.
+export struct GuideBeaconView {
+    id: string,
+    anchor-id: string,
+    window-id: string,
+    title: string,
+    body: string,
+    action-label: string,
+    action-id: string,
+    tour-id: string,
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+}
+
+/// Active spotlight tour card and cutout target coordinates.
+export struct GuideSpotlightView {
+    active: bool,
+    window-id: string,
+    tour-id: string,
+    tour-title: string,
+    step-id: string,
+    step-index: int,
+    step-count: int,
+    kind: GuideStepKind,
+    title: string,
+    body: string,
+    prompt: string,
+    check-prompt: string,
+    practice-active: bool,
+    can-back: bool,
+    can-next: bool,
+    target-visible: bool,
+    target-x: length,
+    target-y: length,
+    target-w: length,
+    target-h: length,
+    card-x: length,
+    card-y: length,
+    card-w: length,
+    card-h: length,
+    card-side: GuideCardSide,
+}
+
+/// Per-window Guide Kit state driven by Rust.
+export global ShellGuide {
+    in property <bool> available: false;
+    in property <string> window-id: "main";
+    in property <string> locale: "en";
+    in property <string> active-panel-id;
+    in property <string> active-role-id;
+    in property <bool> practice-active: false;
+    in property <string> practice-banner;
+    in property <bool> show-everything: false;
+    in-out property <bool> first-run-open: false;
+    in-out property <bool> help-open: false;
+    in-out property <bool> hub-open: false;
+    in-out property <bool> checklist-open: false;
+    in property <[GuideRoleOption]> roles;
+    in property <string> welcome-title;
+    in property <string> welcome-body;
+    in property <string> help-title;
+    in property <string> help-purpose;
+    in property <[GuideHelpTask]> help-tasks;
+    in property <[GuideShortcut]> panel-shortcuts;
+    in property <[GuideShortcut]> global-shortcuts;
+    in property <[GuideTourSummary]> help-tours;
+    in-out property <string> search-query;
+    in property <[GuideChecklistItem]> checklist;
+    in property <int> checklist-done;
+    in property <int> checklist-total;
+    in property <[GuideTourSummary]> tours;
+    in property <[GuideTopicItem]> topics;
+    in property <GuideSpotlightView> spotlight;
+    in property <[GuideBeaconView]> beacons;
+    callback anchor-reported(anchor-id: string, window-id: string, x: float, y: float, w: float, h: float, visible: bool, named: bool, label: string);
+    callback anchor-unmounted(anchor-id: string, window-id: string);
+    callback event(kind: string, arg: string);
+}
+
+/// Monospace keyboard shortcut badge.
+component GuideKeycap inherits Rectangle {
+    in property <string> keys;
+    height: 20px;
+    horizontal-stretch: 0;
+    min-width: label.preferred-width + 12px;
+    preferred-width: label.preferred-width + 12px;
+    max-width: label.preferred-width + 12px;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: Theme.color.border-strong;
+    background: Theme.color.surface-raised;
+    accessible-role: AccessibleRole.text;
+    accessible-label: self.keys;
+    label := Label {
+        x: 6px;
+        text: root.keys;
+        font-family: Theme.font-mono;
+        font-size: 10px;
+        font-weight: 600;
+        color: Theme.color.text;
+        accessible-role: none;
+    }
+}
+
+/// Shared keyboard shortcuts table row.
+component ShortcutRow inherits Rectangle {
+    in property <GuideShortcut> entry;
+    min-height: 28px;
+    preferred-height: row.preferred-height;
+    accessible-role: groupbox;
+    accessible-label: self.entry.description + ": " + self.entry.keys;
+    row := HorizontalLayout {
+        padding-top: 3px;
+        padding-bottom: 3px;
+        spacing: Theme.space-2;
+        cross-axis-alignment: center;
+        Label {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.entry.description;
+            font-size: 12px;
+            color: Theme.color.text;
+            overflow: elide;
+        }
+        GuideKeycap { keys: root.entry.keys; }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.color.border-subtle; }
+}
+
+/// Layout-transparent wrapper that reports its window coordinates to `ShellGuide`.
+export component GuideAnchor inherits Rectangle {
+    in property <string> anchor-id;
+    in property <string> label;
+    in property <bool> named: self.label != "";
+    in property <bool> fill: false;
+    in property <bool> anchor-visible: true;
+
+    private property <bool> guide-available: ShellGuide.available;
+    private property <length> abs-x: self.absolute-position.x;
+    private property <length> abs-y: self.absolute-position.y;
+    private property <bool> effective-visible: self.visible && self.anchor-visible;
+
+    public function report() {
+        if (self.anchor-id != "" && ShellGuide.available) {
+            ShellGuide.anchor-reported(
+                self.anchor-id,
+                ShellGuide.window-id,
+                self.absolute-position.x / 1px,
+                self.absolute-position.y / 1px,
+                self.width / 1px,
+                self.height / 1px,
+                self.effective-visible && self.width > 0px && self.height > 0px,
+                self.named,
+                self.label,
+            );
+        }
+    }
+
+    public function unmount() {
+        if (self.anchor-id != "") {
+            ShellGuide.anchor-unmounted(self.anchor-id, ShellGuide.window-id);
+        }
+    }
+
+    background: transparent;
+    horizontal-stretch: self.fill ? 1 : 0;
+    vertical-stretch: self.fill ? 1 : 0;
+    min-width: self.fill ? 0px : body.min-width;
+    min-height: self.fill ? 0px : body.min-height;
+    preferred-width: body.preferred-width;
+    preferred-height: body.preferred-height;
+
+    init => { self.report(); }
+    changed guide-available => {
+        if (self.guide-available) {
+            self.report();
+        }
+    }
+    changed anchor-id => { self.report(); }
+    changed label => { self.report(); }
+    changed abs-x => { self.report(); }
+    changed abs-y => { self.report(); }
+    changed width => { self.report(); }
+    changed height => { self.report(); }
+    changed effective-visible => { self.report(); }
+
+    body := VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+        alignment: root.fill ? LayoutAlignment.stretch : LayoutAlignment.start;
+        @children
+    }
+}
+
+/// Non-focus-trapping spotlight tour overlay with a 4-rectangle interactive cutout.
+/// Never blocks clicks on the highlighted target so learn-by-doing steps remain live.
+export component GuideSpotlightOverlay inherits Rectangle {
+    private property <GuideSpotlightView> view: ShellGuide.spotlight;
+    private property <bool> shown: ShellGuide.available && self.view.active && self.view.window-id == ShellGuide.window-id;
+    private property <bool> has-cutout: self.view.target-visible && self.view.target-w > 0px && self.view.target-h > 0px;
+    private property <length> hole-x: clamp(self.view.target-x, 0px, self.width);
+    private property <length> hole-y: clamp(self.view.target-y, 0px, self.height);
+    private property <length> hole-r: clamp(self.view.target-x + self.view.target-w, 0px, self.width);
+    private property <length> hole-b: clamp(self.view.target-y + self.view.target-h, 0px, self.height);
+    private property <length> hole-w: max(0px, self.hole-r - self.hole-x);
+    private property <length> hole-h: max(0px, self.hole-b - self.hole-y);
+    private property <length> card-margin: Theme.space-3;
+    private property <length> resolved-card-w: min(max(260px, self.view.card-w > 0px ? self.view.card-w : 340px), max(240px, self.width - 2 * self.card-margin));
+    private property <bool> is-last: self.view.step-count > 0 && self.view.step-index + 1 >= self.view.step-count;
+
+    visible: self.shown;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    accessible-role: none;
+
+    // 4-rect scrim cutout around the active anchor: target remains 100% interactive.
+    if root.shown && root.has-cutout: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.hole-y;
+        background: Theme.backdrop;
+        TouchArea { }
+    }
+    if root.shown && root.has-cutout: Rectangle {
+        x: 0px;
+        y: root.hole-b;
+        width: root.width;
+        height: max(0px, root.height - root.hole-b);
+        background: Theme.backdrop;
+        TouchArea { }
+    }
+    if root.shown && root.has-cutout: Rectangle {
+        x: 0px;
+        y: root.hole-y;
+        width: root.hole-x;
+        height: root.hole-h;
+        background: Theme.backdrop;
+        TouchArea { }
+    }
+    if root.shown && root.has-cutout: Rectangle {
+        x: root.hole-r;
+        y: root.hole-y;
+        width: max(0px, root.width - root.hole-r);
+        height: root.hole-h;
+        background: Theme.backdrop;
+        TouchArea { }
+    }
+
+    // Accent ring framing the target cutout without blocking pointer events.
+    if root.shown && root.has-cutout: Rectangle {
+        x: max(0px, root.hole-x - 2px);
+        y: max(0px, root.hole-y - 2px);
+        width: root.hole-w + 4px;
+        height: root.hole-h + 4px;
+        border-width: 2px;
+        border-color: Theme.color.accent;
+        border-radius: Theme.radius-md;
+        background: transparent;
+        accessible-role: none;
+    }
+
+    // Subtle full-area backdrop when target is not currently visible.
+    if root.shown && !root.has-cutout: Rectangle {
+        width: root.width;
+        height: root.height;
+        background: Theme.backdrop;
+        TouchArea { }
+    }
+
+    // Non-focus-trapping floating step card.
+    if root.shown: card := Rectangle {
+        private property <length> resolved-card-h: max(root.view.card-h, card-layout.preferred-height);
+        private property <length> raw-card-x: root.view.card-side == GuideCardSide.center ? (root.width - root.resolved-card-w) / 2 : root.view.card-x;
+        private property <length> raw-card-y: root.view.card-side == GuideCardSide.center ? (root.height - self.resolved-card-h) / 2 : root.view.card-y;
+        x: clamp(self.raw-card-x, root.card-margin, max(root.card-margin, root.width - root.resolved-card-w - root.card-margin));
+        y: clamp(self.raw-card-y, root.card-margin, max(root.card-margin, root.height - self.resolved-card-h - root.card-margin));
+        width: root.resolved-card-w;
+        height: self.resolved-card-h;
+        background: Theme.color.surface;
+        border-width: 1px;
+        border-color: Theme.color.border-strong;
+        border-radius: Theme.radius-lg;
+        drop-shadow-offset-y: 12px;
+        drop-shadow-blur: 32px;
+        drop-shadow-color: Theme.color.shadow;
+        accessible-role: groupbox;
+        accessible-label: root.view.title != "" ? root.view.title : root.view.tour-title;
+        accessible-description: "dialog";
+        forward-focus: card-keys;
+
+        // Absorb clicks on the card itself.
+        TouchArea { }
+
+        card-keys := FocusScope {
+            accessible-role: none;
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    ShellGuide.event("tour-cancel", "");
+                    return accept;
+                }
+                if (event.text == Key.LeftArrow && root.view.can-back) {
+                    ShellGuide.event("tour-back", "");
+                    return accept;
+                }
+                if (event.text == Key.RightArrow && root.view.can-next) {
+                    if (root.view.kind == GuideStepKind.check) {
+                        ShellGuide.event("tour-check-confirm", "");
+                    } else {
+                        ShellGuide.event("tour-next", "");
+                    }
+                    return accept;
+                }
+                reject
+            }
+
+            card-layout := VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-2;
+                alignment: start;
+
+                // Header row: tour title, progress counter, practice badge, close button.
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    cross-axis-alignment: center;
+                    if root.view.tour-title != "": Label {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        text: root.view.tour-title;
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: Theme.color.text-muted;
+                        overflow: elide;
+                    }
+                    if root.view.practice-active: Badge {
+                        text: "Practice";
+                        tone: BadgeTone.warning;
+                        compact: true;
+                    }
+                    if root.view.step-count > 0: Badge {
+                        text: (root.view.step-index + 1) + " / " + root.view.step-count;
+                        tone: BadgeTone.accent;
+                        compact: true;
+                        mono: true;
+                    }
+                    IconButton {
+                        icon: Icons.close;
+                        icon-size: 14px;
+                        label: "Close tour";
+                        clicked => { ShellGuide.event("tour-cancel", ""); }
+                    }
+                }
+
+                // Step title and description.
+                if root.view.title != "": Label {
+                    text: root.view.title;
+                    font-size: 14px;
+                    font-weight: 650;
+                    color: Theme.color.text;
+                    overflow: elide;
+                }
+                if root.view.body != "": Paragraph {
+                    text: root.view.body;
+                    font-size: 12px;
+                    color: Theme.color.text;
+                }
+
+                // Action prompt callout for learn-by-doing steps.
+                if root.view.kind == GuideStepKind.action && root.view.prompt != "": Banner {
+                    tone: BannerTone.accent;
+                    compact: true;
+                    show-icon: true;
+                    icon: Icons.sparkles;
+                    title: "Try it";
+                    body: root.view.prompt;
+                }
+
+                // Check prompt callout for failure-check steps.
+                if root.view.kind == GuideStepKind.check && root.view.check-prompt != "": Banner {
+                    tone: BannerTone.warning;
+                    compact: true;
+                    show-icon: true;
+                    title: "Quick check";
+                    body: root.view.check-prompt;
+                }
+
+                // Footer controls.
+                Rectangle { height: 1px; background: Theme.color.border-subtle; }
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    cross-axis-alignment: center;
+                    Button {
+                        text: "Skip";
+                        variant: ButtonVariant.ghost;
+                        size: ControlSize.xs;
+                        clicked => { ShellGuide.event("tour-skip", ""); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    Button {
+                        text: "Back";
+                        variant: ButtonVariant.outline;
+                        size: ControlSize.xs;
+                        enabled: root.view.can-back;
+                        clicked => { ShellGuide.event("tour-back", ""); }
+                    }
+                    if root.view.kind == GuideStepKind.check: Button {
+                        text: "Checked & continue";
+                        variant: ButtonVariant.success;
+                        size: ControlSize.xs;
+                        clicked => { ShellGuide.event("tour-check-confirm", ""); }
+                    }
+                    if root.view.kind != GuideStepKind.check: Button {
+                        text: root.is-last ? "Done" : "Next";
+                        variant: ButtonVariant.primary;
+                        size: ControlSize.xs;
+                        enabled: root.view.can-next;
+                        clicked => { ShellGuide.event("tour-next", ""); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Pulsing contextual beacon markers with click-to-open popovers.
+export component GuideBeaconsLayer inherits Rectangle {
+    private property <string> open-beacon-id;
+    private property <float> pulse: Theme.reduced-motion ? 0.0 : mod(animation-tick(), 1800ms) / 1800ms;
+
+    visible: ShellGuide.available && ShellGuide.beacons.length > 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    accessible-role: none;
+
+    for beacon in ShellGuide.beacons: beacon-item := Rectangle {
+        private property <bool> match: beacon.window-id == ShellGuide.window-id;
+        private property <bool> popover-open: root.open-beacon-id == beacon.id;
+        private property <length> dot-x: clamp(beacon.x + max(0px, beacon.w - 10px), 12px, max(12px, root.width - 20px));
+        private property <length> dot-y: clamp(beacon.y + 4px, 12px, max(12px, root.height - 20px));
+        private property <length> pop-w: min(290px, max(200px, root.width - 24px));
+
+        visible: self.match;
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        background: transparent;
+
+        // Animated pulse ring.
+        if !Theme.reduced-motion: Rectangle {
+            private property <length> ring-size: 16px + 18px * root.pulse;
+            x: beacon-item.dot-x + 8px - self.ring-size / 2;
+            y: beacon-item.dot-y + 8px - self.ring-size / 2;
+            width: self.ring-size;
+            height: self.ring-size;
+            border-radius: self.ring-size / 2;
+            border-width: 2px;
+            border-color: Theme.color.accent.with-alpha(0.6 * (1.0 - root.pulse));
+            background: transparent;
+            accessible-role: none;
+        }
+
+        // Clickable beacon dot.
+        dot := Rectangle {
+            x: beacon-item.dot-x;
+            y: beacon-item.dot-y;
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            background: Theme.color.accent;
+            border-width: 2px;
+            border-color: Theme.color.surface;
+            drop-shadow-blur: 6px;
+            drop-shadow-color: Theme.color.shadow;
+            accessible-role: button;
+            accessible-label: "Tip: " + beacon.title;
+            accessible-expanded: beacon-item.popover-open;
+            accessible-action-default => {
+                root.open-beacon-id = beacon-item.popover-open ? "" : beacon.id;
+            }
+            forward-focus: dot-focus;
+
+            dot-focus := ButtonFocus {
+                activated => {
+                    root.open-beacon-id = beacon-item.popover-open ? "" : beacon.id;
+                }
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.open-beacon-id = beacon-item.popover-open ? "" : beacon.id;
+                }
+            }
+            if dot-focus.focus-visible: FocusRing { target-width: dot.width; target-height: dot.height; radius: 8px; }
+        }
+
+        // Contextual beacon popover card.
+        if beacon-item.popover-open: Rectangle {
+            private property <length> pop-h: pop-layout.preferred-height;
+            x: clamp(beacon-item.dot-x + 24px + beacon-item.pop-w <= root.width - 12px ? beacon-item.dot-x + 20px : beacon-item.dot-x - beacon-item.pop-w - 8px, 12px, max(12px, root.width - beacon-item.pop-w - 12px));
+            y: clamp(beacon-item.dot-y - 6px, 12px, max(12px, root.height - self.pop-h - 12px));
+            width: beacon-item.pop-w;
+            height: self.pop-h;
+            background: Theme.color.surface;
+            border-width: 1px;
+            border-color: Theme.color.border-strong;
+            border-radius: Theme.radius-md;
+            drop-shadow-offset-y: 8px;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: Theme.color.shadow;
+            accessible-role: groupbox;
+            accessible-label: beacon.title;
+            accessible-description: "dialog";
+            TouchArea { }
+            FocusScope {
+                accessible-role: none;
+                key-pressed(event) => {
+                    if (event.text == Key.Escape) {
+                        root.open-beacon-id = "";
+                        return accept;
+                    }
+                    reject
+                }
+                pop-layout := VerticalLayout {
+                    padding: Theme.space-3;
+                    spacing: Theme.space-2;
+                    HorizontalLayout {
+                        spacing: Theme.space-2;
+                        cross-axis-alignment: center;
+                        Label {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            text: beacon.title;
+                            font-size: 12px;
+                            font-weight: 650;
+                            overflow: elide;
+                        }
+                        IconButton {
+                            icon: Icons.close;
+                            icon-size: 13px;
+                            label: "Close tip";
+                            clicked => { root.open-beacon-id = ""; }
+                        }
+                    }
+                    if beacon.body != "": Paragraph {
+                        text: beacon.body;
+                        font-size: 12px;
+                        color: Theme.color.text-muted;
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-2;
+                        alignment: start;
+                        if beacon.action-label != "": Button {
+                            text: beacon.action-label;
+                            variant: ButtonVariant.primary;
+                            size: ControlSize.xs;
+                            clicked => {
+                                root.open-beacon-id = "";
+                                if (beacon.tour-id != "") {
+                                    ShellGuide.event("start-tour", beacon.tour-id);
+                                } else if (beacon.action-id != "") {
+                                    ShellGuide.event("beacon-action", beacon.action-id);
+                                } else {
+                                    ShellGuide.event("beacon-action", beacon.id);
+                                }
+                            }
+                        }
+                        Button {
+                            text: "Dismiss";
+                            variant: ButtonVariant.outline;
+                            size: ControlSize.xs;
+                            clicked => {
+                                root.open-beacon-id = "";
+                                ShellGuide.event("dismiss-beacon", beacon.id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Compact non-blocking banner shown when a safe practice sandbox is active.
+export component GuidePracticeBanner inherits Rectangle {
+    visible: ShellGuide.available && ShellGuide.practice-active;
+    height: self.visible ? max(32px, layout.preferred-height) : 0px;
+    background: Theme.color.warning-subtle;
+    clip: true;
+    accessible-role: region;
+    accessible-label: "Practice mode active";
+
+    layout := HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        spacing: Theme.space-2;
+        cross-axis-alignment: center;
+        Icon { icon: Icons.info; size: 14px; color: Theme.color.warning; }
+        Badge { text: "Practice"; tone: BadgeTone.warning; compact: true; }
+        Label {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: ShellGuide.practice-banner != "" ? ShellGuide.practice-banner : "Changes are isolated until you exit practice mode.";
+            font-size: 11px;
+            color: Theme.color.text;
+            overflow: elide;
+        }
+        Button {
+            text: "Exit practice & restore";
+            variant: ButtonVariant.outline;
+            size: ControlSize.xs;
+            clicked => { ShellGuide.event("exit-practice", ""); }
+        }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.color.warning.with-alpha(0.45); }
+}
+
+/// Floating starter checklist card driven by completion events.
+export component GuideChecklistCard inherits Rectangle {
+    private property <bool> shown: ShellGuide.available && ShellGuide.checklist-open;
+    private property <bool> collapsed: false;
+    private property <float> progress: ShellGuide.checklist-total > 0 ? clamp(ShellGuide.checklist-done / ShellGuide.checklist-total, 0.0, 1.0) : 0.0;
+    private property <length> card-w: min(320px, max(240px, self.width - 24px));
+
+    visible: self.shown;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    accessible-role: none;
+
+    if root.shown: Rectangle {
+        private property <length> card-h: min(panel-layout.preferred-height, max(120px, root.height - 48px));
+        x: root.width - root.card-w - Theme.space-3;
+        y: max(Theme.space-3, root.height - self.card-h - Theme.space-3 - 24px);
+        width: root.card-w;
+        height: self.card-h;
+        background: Theme.color.surface;
+        border-width: 1px;
+        border-color: Theme.color.border-strong;
+        border-radius: Theme.radius-lg;
+        drop-shadow-offset-y: 10px;
+        drop-shadow-blur: 28px;
+        drop-shadow-color: Theme.color.shadow;
+        accessible-role: region;
+        accessible-label: "Getting started checklist";
+        clip: true;
+
+        TouchArea { }
+        panel-layout := VerticalLayout {
+            padding: Theme.space-3;
+            spacing: Theme.space-2;
+
+            HorizontalLayout {
+                spacing: Theme.space-2;
+                cross-axis-alignment: center;
+                Label {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    text: "Getting started";
+                    font-size: 12px;
+                    font-weight: 650;
+                    overflow: elide;
+                }
+                if ShellGuide.active-role-id != "": Badge {
+                    text: ShellGuide.active-role-id;
+                    tone: BadgeTone.accent;
+                    compact: true;
+                }
+                Badge {
+                    text: ShellGuide.checklist-done + " / " + ShellGuide.checklist-total;
+                    tone: ShellGuide.checklist-total > 0 && ShellGuide.checklist-done >= ShellGuide.checklist-total ? BadgeTone.success : BadgeTone.neutral;
+                    compact: true;
+                    mono: true;
+                }
+                IconButton {
+                    icon: root.collapsed ? Icons.chevron-down : Icons.chevron-left;
+                    icon-size: 13px;
+                    label: root.collapsed ? "Expand checklist" : "Collapse checklist";
+                    clicked => { root.collapsed = !root.collapsed; }
+                }
+                IconButton {
+                    icon: Icons.close;
+                    icon-size: 13px;
+                    label: "Close checklist";
+                    clicked => {
+                        ShellGuide.checklist-open = false;
+                        ShellGuide.event("checklist-close", "");
+                    }
+                }
+            }
+
+            // Progress bar.
+            Rectangle {
+                height: 4px;
+                border-radius: 2px;
+                background: Theme.color.surface-sunken;
+                clip: true;
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width * root.progress;
+                    height: parent.height;
+                    border-radius: 2px;
+                    background: root.progress >= 1.0 ? Theme.color.success : Theme.color.accent;
+                }
+            }
+
+            if !root.collapsed: FitScrollArea {
+                max-height: 280px;
+                VerticalLayout {
+                    spacing: 4px;
+                    for item in ShellGuide.checklist: Card {
+                        raised: !item.completed;
+                        interactive: true;
+                        card-padding: Theme.space-2;
+                        label: item.title;
+                        clicked => {
+                            if (item.tour-id != "") {
+                                ShellGuide.event("start-tour", item.tour-id);
+                            } else if (item.action-id != "") {
+                                ShellGuide.event("run-action", item.action-id);
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-2;
+                            cross-axis-alignment: center;
+                            Icon {
+                                icon: item.completed ? Icons.circle-check : Icons.check;
+                                size: 14px;
+                                color: item.completed ? Theme.color.success : Theme.color.border-strong;
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 2px;
+                                Label {
+                                    text: item.title;
+                                    font-size: 12px;
+                                    font-weight: item.completed ? 500 : 600;
+                                    color: item.completed ? Theme.color.text-muted : Theme.color.text;
+                                    overflow: elide;
+                                }
+                                if item.summary != "": Label {
+                                    text: item.summary;
+                                    font-size: 10px;
+                                    color: Theme.color.text-muted;
+                                    overflow: elide;
+                                }
+                            }
+                            if item.kind == "manual": Button {
+                                text: item.completed ? "Undo" : "Done";
+                                variant: ButtonVariant.ghost;
+                                size: ControlSize.xs;
+                                clicked => { ShellGuide.event("toggle-checklist", item.id); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Right-side non-blocking contextual `?` Help drawer.
+export component GuideHelpDrawer inherits Rectangle {
+    private property <bool> shown: ShellGuide.available && ShellGuide.help-open;
+    private property <length> drawer-w: min(360px, max(280px, self.width - 24px));
+
+    visible: self.shown;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    accessible-role: none;
+
+    if root.shown: drawer := Rectangle {
+        x: root.width - root.drawer-w;
+        y: Theme.header-height;
+        width: root.drawer-w;
+        height: max(0px, root.height - Theme.header-height - 24px);
+        background: Theme.color.surface;
+        border-width: 1px;
+        border-color: Theme.color.border-strong;
+        drop-shadow-offset-x: -6px;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: Theme.color.shadow;
+        accessible-role: region;
+        accessible-label: ShellGuide.help-title != "" ? "Help: " + ShellGuide.help-title : "Contextual help";
+        forward-focus: drawer-keys;
+
+        TouchArea { }
+        drawer-keys := FocusScope {
+            accessible-role: none;
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    ShellGuide.help-open = false;
+                    ShellGuide.event("close-help", "");
+                    return accept;
+                }
+                reject
+            }
+
+            VerticalLayout {
+                // Header.
+                Rectangle {
+                    height: 44px;
+                    background: Theme.color.surface-raised;
+                    HorizontalLayout {
+                        padding-left: Theme.space-3;
+                        padding-right: Theme.space-2;
+                        spacing: Theme.space-2;
+                        cross-axis-alignment: center;
+                        Icon { icon: Icons.book-open; size: 15px; color: Theme.color.accent; }
+                        Label {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            text: ShellGuide.help-title != "" ? ShellGuide.help-title : "Help";
+                            font-size: 13px;
+                            font-weight: 650;
+                            overflow: elide;
+                        }
+                        IconButton {
+                            icon: Icons.close;
+                            icon-size: 15px;
+                            label: "Close help";
+                            clicked => {
+                                ShellGuide.help-open = false;
+                                ShellGuide.event("close-help", "");
+                            }
+                        }
+                    }
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.color.border; }
+                }
+
+                // Body.
+                FitScrollArea {
+                    vertical-stretch: 1;
+                    content-padding: Theme.space-3;
+                    VerticalLayout {
+                        spacing: Theme.space-4;
+                        alignment: start;
+
+                        if ShellGuide.help-purpose != "": Paragraph {
+                            text: ShellGuide.help-purpose;
+                            font-size: 12px;
+                            color: Theme.color.text-muted;
+                        }
+
+                        if ShellGuide.help-tasks.length > 0: VerticalLayout {
+                            spacing: 6px;
+                            Label {
+                                text: "COMMON TASKS";
+                                font-size: 10px;
+                                font-weight: 650;
+                                letter-spacing: 0.6px;
+                                color: Theme.color.text-muted;
+                            }
+                            for task in ShellGuide.help-tasks: Card {
+                                raised: true;
+                                card-padding: Theme.space-2;
+                                label: task.label;
+                                HorizontalLayout {
+                                    spacing: Theme.space-2;
+                                    cross-axis-alignment: center;
+                                    Label {
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        text: task.label;
+                                        font-size: 12px;
+                                        overflow: elide;
+                                    }
+                                    if task.anchor-id != "": Button {
+                                        text: "Show me";
+                                        variant: ButtonVariant.ghost;
+                                        size: ControlSize.xs;
+                                        clicked => { ShellGuide.event("show-anchor", task.anchor-id); }
+                                    }
+                                    if task.tour-id != "" || task.action-id != "": Button {
+                                        text: task.tour-id != "" ? "Guide" : "Run";
+                                        variant: ButtonVariant.outline;
+                                        size: ControlSize.xs;
+                                        clicked => {
+                                            if (task.tour-id != "") {
+                                                ShellGuide.event("start-tour", task.tour-id);
+                                            } else {
+                                                ShellGuide.event("run-action", task.action-id);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if ShellGuide.panel-shortcuts.length > 0: VerticalLayout {
+                            spacing: 4px;
+                            Label {
+                                text: "PANEL SHORTCUTS";
+                                font-size: 10px;
+                                font-weight: 650;
+                                letter-spacing: 0.6px;
+                                color: Theme.color.text-muted;
+                            }
+                            for shortcut in ShellGuide.panel-shortcuts: ShortcutRow { entry: shortcut; }
+                        }
+
+                        if ShellGuide.global-shortcuts.length > 0: VerticalLayout {
+                            spacing: 4px;
+                            Label {
+                                text: "GLOBAL SHORTCUTS";
+                                font-size: 10px;
+                                font-weight: 650;
+                                letter-spacing: 0.6px;
+                                color: Theme.color.text-muted;
+                            }
+                            for shortcut in ShellGuide.global-shortcuts: ShortcutRow { entry: shortcut; }
+                        }
+
+                        if ShellGuide.help-tours.length > 0: VerticalLayout {
+                            spacing: 6px;
+                            Label {
+                                text: "RELATED TOURS";
+                                font-size: 10px;
+                                font-weight: 650;
+                                letter-spacing: 0.6px;
+                                color: Theme.color.text-muted;
+                            }
+                            for tour in ShellGuide.help-tours: Card {
+                                raised: true;
+                                interactive: true;
+                                card-padding: Theme.space-2;
+                                label: tour.title;
+                                clicked => { ShellGuide.event("start-tour", tour.id); }
+                                HorizontalLayout {
+                                    spacing: Theme.space-2;
+                                    cross-axis-alignment: center;
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: 2px;
+                                        Label { text: tour.title; font-size: 12px; font-weight: 600; overflow: elide; }
+                                        if tour.description != "": Label { text: tour.description; font-size: 11px; color: Theme.color.text-muted; overflow: elide; }
+                                    }
+                                    Badge {
+                                        text: tour.completed ? "Done" : tour.step-count + " steps";
+                                        tone: tour.completed ? BadgeTone.success : BadgeTone.neutral;
+                                        compact: true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Footer.
+                Rectangle {
+                    background: Theme.color.surface-raised;
+                    height: footer.preferred-height;
+                    Rectangle { y: 0px; height: 1px; background: Theme.color.border; }
+                    footer := HorizontalLayout {
+                        padding: Theme.space-3;
+                        spacing: Theme.space-2;
+                        cross-axis-alignment: center;
+                        Button {
+                            text: "Open Guide Hub";
+                            variant: ButtonVariant.primary;
+                            size: ControlSize.sm;
+                            full-width: true;
+                            clicked => {
+                                ShellGuide.help-open = false;
+                                ShellGuide.hub-open = true;
+                                ShellGuide.event("open-hub", "");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Selectable role focus cards used in both `FirstRunDialog` and `GuideHubPanel`.
+export component RoleFocusPicker inherits VerticalLayout {
+    in property <[GuideRoleOption]> roles: ShellGuide.roles;
+    in property <string> selected-id: ShellGuide.active-role-id;
+    in property <bool> show-everything: ShellGuide.show-everything;
+    callback role-selected(id: string);
+    callback show-everything-clicked();
+
+    spacing: Theme.space-2;
+    accessible-role: groupbox;
+    accessible-label: "Choose your focus";
+
+    for role in root.roles: Card {
+        interactive: true;
+        selected: !root.show-everything && root.selected-id == role.id;
+        card-padding: Theme.space-3;
+        label: role.label;
+        clicked => { root.role-selected(role.id); }
+        HorizontalLayout {
+            spacing: Theme.space-2;
+            cross-axis-alignment: center;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Label {
+                    text: role.label;
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: Theme.color.text;
+                }
+                if role.description != "": Paragraph {
+                    text: role.description;
+                    font-size: 11px;
+                    color: Theme.color.text-muted;
+                }
+            }
+            if !root.show-everything && root.selected-id == role.id: Badge {
+                text: "Selected";
+                tone: BadgeTone.accent;
+                compact: true;
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        Button {
+            text: root.show-everything ? "Showing everything" : "Show everything";
+            variant: root.show-everything ? ButtonVariant.secondary : ButtonVariant.ghost;
+            size: ControlSize.xs;
+            clicked => { root.show-everything-clicked(); }
+        }
+    }
+}
+
+/// Full offline Guide Hub overlay with search, Tours, Topics, Tasks, and Shortcuts.
+export component GuideHubPanel inherits Rectangle {
+    private property <bool> shown: ShellGuide.available && ShellGuide.hub-open;
+    private property <string> active-tab: "tours";
+    private property <length> panel-w: min(820px, max(360px, self.width - 48px));
+    private property <length> panel-h: min(620px, max(320px, self.height - 64px));
+
+    visible: self.shown;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    accessible-role: none;
+
+    if root.shown: Rectangle {
+        width: root.width;
+        height: root.height;
+        background: Theme.backdrop;
+        TouchArea {
+            clicked => {
+                ShellGuide.hub-open = false;
+                ShellGuide.event("close-hub", "");
+            }
+        }
+
+        hub := Rectangle {
+            x: (root.width - root.panel-w) / 2;
+            y: (root.height - root.panel-h) / 2;
+            width: root.panel-w;
+            height: root.panel-h;
+            background: Theme.color.surface;
+            border-width: 1px;
+            border-color: Theme.color.border-strong;
+            border-radius: Theme.radius-lg;
+            drop-shadow-offset-y: 16px;
+            drop-shadow-blur: 40px;
+            drop-shadow-color: Theme.color.shadow;
+            accessible-role: groupbox;
+            accessible-label: "Guide Hub";
+            accessible-description: "dialog";
+            clip: true;
+            forward-focus: hub-keys;
+
+            TouchArea { }
+            hub-keys := FocusScope {
+                accessible-role: none;
+                key-pressed(event) => {
+                    if (event.text == Key.Escape) {
+                        ShellGuide.hub-open = false;
+                        ShellGuide.event("close-hub", "");
+                        return accept;
+                    }
+                    reject
+                }
+
+                VerticalLayout {
+                    // Header.
+                    Rectangle {
+                        height: 50px;
+                        background: Theme.color.surface-raised;
+                        HorizontalLayout {
+                            padding-left: Theme.space-4;
+                            padding-right: Theme.space-3;
+                            spacing: Theme.space-2;
+                            cross-axis-alignment: center;
+                            Icon { icon: Icons.book-open; size: 16px; color: Theme.color.accent; }
+                            Label {
+                                horizontal-stretch: 1;
+                                text: "Guide Hub";
+                                font-size: 15px;
+                                font-weight: 650;
+                            }
+                            if ShellGuide.active-role-id != "" && !ShellGuide.show-everything: Badge {
+                                text: ShellGuide.active-role-id;
+                                tone: BadgeTone.accent;
+                                compact: true;
+                            }
+                            Button {
+                                text: "Reset guide";
+                                variant: ButtonVariant.ghost;
+                                size: ControlSize.xs;
+                                clicked => { ShellGuide.event("reset-guide", ""); }
+                            }
+                            IconButton {
+                                icon: Icons.close;
+                                icon-size: 16px;
+                                label: "Close Guide Hub";
+                                clicked => {
+                                    ShellGuide.hub-open = false;
+                                    ShellGuide.event("close-hub", "");
+                                }
+                            }
+                        }
+                        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.color.border; }
+                    }
+
+                    // Search bar and tabs.
+                    VerticalLayout {
+                        padding: Theme.space-3;
+                        spacing: Theme.space-2;
+                        Rectangle {
+                            height: 36px;
+                            border-width: 1px;
+                            border-color: Theme.color.border;
+                            border-radius: Theme.radius;
+                            background: Theme.color.surface-raised;
+                            HorizontalLayout {
+                                padding-left: Theme.space-2;
+                                padding-right: Theme.space-2;
+                                spacing: Theme.space-2;
+                                cross-axis-alignment: center;
+                                Icon { icon: Icons.search; size: 15px; color: Theme.color.text-muted; }
+                                SearchInput {
+                                    horizontal-stretch: 1;
+                                    height: 32px;
+                                    font-size: 13px;
+                                    label: "Search guide";
+                                    placeholder: "Search by your words...";
+                                    text <=> ShellGuide.search-query;
+                                    edited(text) => { ShellGuide.event("search", text); }
+                                }
+                                if ShellGuide.search-query != "": IconButton {
+                                    icon: Icons.close;
+                                    icon-size: 13px;
+                                    label: "Clear search";
+                                    clicked => {
+                                        ShellGuide.search-query = "";
+                                        ShellGuide.event("search", "");
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-2;
+                            cross-axis-alignment: center;
+                            SegmentedControl {
+                                label: "Guide sections";
+                                compact: true;
+                                value <=> root.active-tab;
+                                options: [
+                                    { id: "tours", label: "Tours" },
+                                    { id: "topics", label: "Topics" },
+                                    { id: "tasks", label: "Tasks" },
+                                    { id: "shortcuts", label: "Shortcuts" },
+                                ];
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            if ShellGuide.roles.length > 0: Button {
+                                text: ShellGuide.show-everything ? "Showing everything" : "Show everything";
+                                variant: ShellGuide.show-everything ? ButtonVariant.secondary : ButtonVariant.outline;
+                                size: ControlSize.xs;
+                                clicked => { ShellGuide.event("show-everything", ShellGuide.show-everything ? "false" : "true"); }
+                            }
+                        }
+                    }
+
+                    Rectangle { height: 1px; background: Theme.color.border; }
+
+                    // Main tab content.
+                    FitScrollArea {
+                        vertical-stretch: 1;
+                        content-padding: Theme.space-4;
+                        VerticalLayout {
+                            spacing: Theme.space-3;
+                            alignment: start;
+
+                            // Tours tab.
+                            if root.active-tab == "tours": VerticalLayout {
+                                spacing: Theme.space-2;
+                                if ShellGuide.tours.length == 0: EmptyState {
+                                    icon: Icons.book-open;
+                                    title: "No tours found";
+                                    description: "Try a different search phrase or clear your filter.";
+                                }
+                                for tour in ShellGuide.tours: Card {
+                                    raised: true;
+                                    card-padding: Theme.space-3;
+                                    label: tour.title;
+                                    HorizontalLayout {
+                                        spacing: Theme.space-3;
+                                        cross-axis-alignment: center;
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            spacing: 3px;
+                                            HorizontalLayout {
+                                                spacing: Theme.space-2;
+                                                cross-axis-alignment: center;
+                                                Label { text: tour.title; font-size: 13px; font-weight: 650; overflow: elide; }
+                                                if tour.practice: Badge { text: "Practice"; tone: BadgeTone.warning; compact: true; }
+                                                if tour.completed: Badge { text: "Completed"; tone: BadgeTone.success; compact: true; }
+                                                Badge { text: tour.step-count + " steps"; tone: BadgeTone.neutral; compact: true; mono: true; }
+                                            }
+                                            if tour.description != "": Paragraph {
+                                                text: tour.description;
+                                                font-size: 12px;
+                                                color: Theme.color.text-muted;
+                                            }
+                                        }
+                                        Button {
+                                            text: tour.completed ? "Replay" : "Start";
+                                            variant: tour.completed ? ButtonVariant.outline : ButtonVariant.primary;
+                                            size: ControlSize.sm;
+                                            clicked => {
+                                                ShellGuide.hub-open = false;
+                                                ShellGuide.event("start-tour", tour.id);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Topics tab.
+                            if root.active-tab == "topics": VerticalLayout {
+                                spacing: Theme.space-2;
+                                if ShellGuide.topics.length == 0: EmptyState {
+                                    icon: Icons.search;
+                                    title: "No matching topics";
+                                    description: "Try describing what you want to do in plain words.";
+                                }
+                                for topic in ShellGuide.topics: Card {
+                                    raised: true;
+                                    card-padding: Theme.space-3;
+                                    label: topic.question;
+                                    Label { text: topic.question; font-size: 13px; font-weight: 650; overflow: elide; }
+                                    if topic.answer != "": Paragraph {
+                                        text: topic.answer;
+                                        font-size: 12px;
+                                        color: Theme.color.text-muted;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: Theme.space-2;
+                                        alignment: start;
+                                        if topic.anchor-id != "": Button {
+                                            text: "Show me";
+                                            variant: ButtonVariant.primary;
+                                            size: ControlSize.xs;
+                                            clicked => {
+                                                ShellGuide.hub-open = false;
+                                                ShellGuide.event("show-anchor", topic.anchor-id);
+                                            }
+                                        }
+                                        if topic.tour-id != "": Button {
+                                            text: "Start tour";
+                                            variant: ButtonVariant.outline;
+                                            size: ControlSize.xs;
+                                            clicked => {
+                                                ShellGuide.hub-open = false;
+                                                ShellGuide.event("start-tour", topic.tour-id);
+                                            }
+                                        }
+                                        if topic.action-id != "": Button {
+                                            text: "Run";
+                                            variant: ButtonVariant.ghost;
+                                            size: ControlSize.xs;
+                                            clicked => {
+                                                ShellGuide.hub-open = false;
+                                                ShellGuide.event("run-action", topic.action-id);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Tasks tab (checklist + role focus switcher).
+                            if root.active-tab == "tasks": VerticalLayout {
+                                spacing: Theme.space-3;
+                                if ShellGuide.roles.length > 0: VerticalLayout {
+                                    spacing: Theme.space-2;
+                                    Label {
+                                        text: "FOCUS";
+                                        font-size: 10px;
+                                        font-weight: 650;
+                                        letter-spacing: 0.6px;
+                                        color: Theme.color.text-muted;
+                                    }
+                                    RoleFocusPicker {
+                                        roles: ShellGuide.roles;
+                                        selected-id: ShellGuide.active-role-id;
+                                        show-everything: ShellGuide.show-everything;
+                                        role-selected(id) => { ShellGuide.event("select-role", id); }
+                                        show-everything-clicked => { ShellGuide.event("show-everything", "true"); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: Theme.space-2;
+                                    cross-axis-alignment: center;
+                                    Label {
+                                        horizontal-stretch: 1;
+                                        text: "STARTER TASKS";
+                                        font-size: 10px;
+                                        font-weight: 650;
+                                        letter-spacing: 0.6px;
+                                        color: Theme.color.text-muted;
+                                    }
+                                    Badge {
+                                        text: ShellGuide.checklist-done + " / " + ShellGuide.checklist-total;
+                                        tone: ShellGuide.checklist-total > 0 && ShellGuide.checklist-done >= ShellGuide.checklist-total ? BadgeTone.success : BadgeTone.neutral;
+                                        compact: true;
+                                        mono: true;
+                                    }
+                                }
+                                for item in ShellGuide.checklist: Card {
+                                    raised: !item.completed;
+                                    interactive: true;
+                                    card-padding: Theme.space-3;
+                                    label: item.title;
+                                    clicked => {
+                                        if (item.tour-id != "") {
+                                            ShellGuide.hub-open = false;
+                                            ShellGuide.event("start-tour", item.tour-id);
+                                        } else if (item.action-id != "") {
+                                            ShellGuide.hub-open = false;
+                                            ShellGuide.event("run-action", item.action-id);
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: Theme.space-2;
+                                        cross-axis-alignment: center;
+                                        Icon {
+                                            icon: item.completed ? Icons.circle-check : Icons.check;
+                                            size: 15px;
+                                            color: item.completed ? Theme.color.success : Theme.color.border-strong;
+                                        }
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            spacing: 2px;
+                                            Label { text: item.title; font-size: 13px; font-weight: item.completed ? 500 : 600; color: item.completed ? Theme.color.text-muted : Theme.color.text; }
+                                            if item.summary != "": Label { text: item.summary; font-size: 11px; color: Theme.color.text-muted; }
+                                        }
+                                        if item.kind == "manual": Button {
+                                            text: item.completed ? "Undo" : "Mark done";
+                                            variant: ButtonVariant.outline;
+                                            size: ControlSize.xs;
+                                            clicked => { ShellGuide.event("toggle-checklist", item.id); }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Shortcuts tab.
+                            if root.active-tab == "shortcuts": VerticalLayout {
+                                spacing: Theme.space-3;
+                                if ShellGuide.panel-shortcuts.length > 0: VerticalLayout {
+                                    spacing: 4px;
+                                    Label {
+                                        text: "ACTIVE PANEL";
+                                        font-size: 10px;
+                                        font-weight: 650;
+                                        letter-spacing: 0.6px;
+                                        color: Theme.color.text-muted;
+                                    }
+                                    for shortcut in ShellGuide.panel-shortcuts: ShortcutRow { entry: shortcut; }
+                                }
+                                if ShellGuide.global-shortcuts.length > 0: VerticalLayout {
+                                    spacing: 4px;
+                                    Label {
+                                        text: "GLOBAL";
+                                        font-size: 10px;
+                                        font-weight: 650;
+                                        letter-spacing: 0.6px;
+                                        color: Theme.color.text-muted;
+                                    }
+                                    for shortcut in ShellGuide.global-shortcuts: ShortcutRow { entry: shortcut; }
+                                }
+                                if ShellGuide.panel-shortcuts.length == 0 && ShellGuide.global-shortcuts.length == 0: EmptyState {
+                                    icon: Icons.key;
+                                    title: "No shortcuts listed";
+                                    description: "Keyboard shortcuts will appear here when registered.";
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Skippable first-run welcome dialog with role focus selection.
+export component FirstRunDialog inherits Modal {
+    open: ShellGuide.available && ShellGuide.first-run-open;
+    title: ShellGuide.welcome-title != "" ? ShellGuide.welcome-title : "Welcome";
+    size: ModalSize.lg;
+    footer-actions: [
+        { id: "skip", label: "Skip", kind: DialogButtonKind.default, enabled: true, loading: false },
+        { id: "start", label: "Start tour", kind: DialogButtonKind.confirm, enabled: true, loading: false },
+    ];
+    close-requested => {
+        ShellGuide.first-run-open = false;
+        ShellGuide.event("first-run-skip", "");
+    }
+    footer-action(id) => {
+        ShellGuide.first-run-open = false;
+        if (id == "start") {
+            ShellGuide.event("first-run-start", ShellGuide.active-role-id);
+        } else {
+            ShellGuide.event("first-run-skip", "");
+        }
+    }
+
+    VerticalLayout {
+        spacing: Theme.space-3;
+        if ShellGuide.welcome-body != "": Paragraph {
+            text: ShellGuide.welcome-body;
+            font-size: 13px;
+            color: Theme.color.text-muted;
+        }
+        if ShellGuide.roles.length > 0: RoleFocusPicker {
+            roles: ShellGuide.roles;
+            selected-id: ShellGuide.active-role-id;
+            show-everything: ShellGuide.show-everything;
+            role-selected(id) => { ShellGuide.event("select-role", id); }
+            show-everything-clicked => { ShellGuide.event("show-everything", "true"); }
+        }
+    }
+}
+
+/// Semantic empty state wrapping `EmptyState` for the 4 honest empty-state kinds.
+export component HonestEmptyState inherits Rectangle {
+    in property <GuideEmptyKind> kind: GuideEmptyKind.no-data-yet;
+    in property <string> title;
+    in property <string> description;
+    in property <string> primary-action;
+    in property <string> secondary-action;
+    in property <string> help-label;
+    in property <string> topic-id;
+    in property <string> anchor-id;
+    callback primary-clicked();
+    callback secondary-clicked();
+    callback help-clicked();
+
+    private property <string> resolved-title: self.title != "" ? self.title
+        : self.kind == GuideEmptyKind.not-configured ? "Not set up yet"
+        : self.kind == GuideEmptyKind.filtered-empty ? "No matches for this filter"
+        : self.kind == GuideEmptyKind.permission-limited ? "Access limited"
+        : "Nothing here yet";
+    private property <image> resolved-icon: self.kind == GuideEmptyKind.not-configured ? Icons.settings
+        : self.kind == GuideEmptyKind.filtered-empty ? Icons.filter
+        : self.kind == GuideEmptyKind.permission-limited ? Icons.lock
+        : Icons.sparkles;
+    private property <color> accent-border: self.kind == GuideEmptyKind.not-configured ? Theme.color.accent.with-alpha(0.35)
+        : self.kind == GuideEmptyKind.filtered-empty ? Theme.color.warning.with-alpha(0.4)
+        : self.kind == GuideEmptyKind.permission-limited ? Theme.color.danger.with-alpha(0.4)
+        : Theme.color.border;
+    private property <color> surface-tint: self.kind == GuideEmptyKind.not-configured ? Theme.color.accent-subtle.with-alpha(0.4)
+        : self.kind == GuideEmptyKind.filtered-empty ? Theme.color.warning-subtle.with-alpha(0.45)
+        : self.kind == GuideEmptyKind.permission-limited ? Theme.color.danger-subtle.with-alpha(0.45)
+        : transparent;
+    private property <BadgeTone> badge-tone: self.kind == GuideEmptyKind.not-configured ? BadgeTone.accent
+        : self.kind == GuideEmptyKind.filtered-empty ? BadgeTone.warning
+        : self.kind == GuideEmptyKind.permission-limited ? BadgeTone.danger
+        : BadgeTone.neutral;
+    private property <string> badge-text: self.kind == GuideEmptyKind.not-configured ? "Setup required"
+        : self.kind == GuideEmptyKind.filtered-empty ? "Filtered"
+        : self.kind == GuideEmptyKind.permission-limited ? "Restricted"
+        : "Empty";
+    private property <string> resolved-help: self.help-label != "" ? self.help-label
+        : (self.topic-id != "" || self.anchor-id != "") ? "Show me"
+        : "";
+
+    border-radius: Theme.radius-lg;
+    border-width: self.kind == GuideEmptyKind.no-data-yet ? 0px : 1px;
+    border-color: self.accent-border;
+    background: self.surface-tint;
+    min-height: inner.preferred-height;
+    preferred-height: inner.preferred-height;
+    accessible-role: groupbox;
+    accessible-label: self.resolved-title;
+
+    inner := EmptyState {
+        width: root.width;
+        icon: root.resolved-icon;
+        title: root.resolved-title;
+        description: root.description;
+        primary-action: root.primary-action;
+        secondary-action: root.secondary-action;
+        dashed: root.kind == GuideEmptyKind.no-data-yet;
+        primary-clicked => { root.primary-clicked(); }
+        secondary-clicked => { root.secondary-clicked(); }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: Theme.space-2;
+            Badge {
+                text: root.badge-text;
+                tone: root.badge-tone;
+                compact: true;
+            }
+            if root.resolved-help != "": Button {
+                text: root.resolved-help;
+                variant: ButtonVariant.ghost;
+                size: ControlSize.xs;
+                clicked => {
+                    root.help-clicked();
+                    if (root.anchor-id != "") {
+                        ShellGuide.event("show-anchor", root.anchor-id);
+                    } else if (root.topic-id != "") {
+                        ShellGuide.event("open-topic", root.topic-id);
+                    }
+                }
+            }
+        }
+    }
+}
