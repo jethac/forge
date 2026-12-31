@@ -5,10 +5,10 @@
 mod raw_fixture_generated;
 use raw_fixture_generated::app::fixture::v1::*;
 use serde_json::Value;
-use tools_frontend_contracts::releases::raw_v1::{
+use jethac_forge_contracts::releases::raw_v1::{
     self, PayloadBinding, RawPayloadDispatch, RegisteredRawCodec,
 };
-use tools_frontend_contracts::{DecodeBudget, DecodeLimits};
+use jethac_forge_contracts::{DecodeBudget, DecodeLimits};
 
 fn metadata() -> &'static Value {
     static M: std::sync::OnceLock<Value> = std::sync::OnceLock::new();

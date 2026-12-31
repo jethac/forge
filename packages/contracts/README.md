@@ -1,6 +1,6 @@
 # Shared FlatBuffers contracts
 
-The public JavaScript import is `@jethac/tools-frontend-stack/contracts`; the Rust crate is `tools-frontend-contracts`. Neither depends on React, a host, a garment model or an application service.
+The public JavaScript import is `@jethac/forge/contracts`; the Rust crate is `jethac-forge-contracts`. Neither depends on React, a host, a garment model or an application service.
 
 `schemas/common/control.fbs` owns `ResourceRef`, `OperationRequest`, `OperationReceipt`, `Problem`, `FieldError`, `ChangeEvent`, `ArtifactRef` and `Frame`, plus the status enum. Generated Rust, TypeScript and Python accessor/object APIs accompany the `.bfbs` descriptor. Common control and bulk traffic use the same binary system.
 

@@ -4,7 +4,7 @@
 
 import * as flatbuffers from 'flatbuffers';
 
-import { ArtifactDescriptor, ArtifactDescriptorT } from "@jethac/tools-frontend-stack/runtime-contracts";
+import { ArtifactDescriptor, ArtifactDescriptorT } from "@jethac/forge/runtime-contracts";
 
 
 export class ArtifactPayloadReference implements flatbuffers.IUnpackableObject<ArtifactPayloadReferenceT> {

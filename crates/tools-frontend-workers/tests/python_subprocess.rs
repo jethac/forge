@@ -8,10 +8,10 @@ use std::{
     time::{Duration, Instant},
 };
 use tempfile::TempDir;
-use tools_frontend_runtime_contracts::{
+use jethac_forge_runtime_contracts::{
     BoundPayloadT, ExecutorBindingT, JobBudgetT, RuntimeCodec, WorkerStartT, runtime_codec,
 };
-use tools_frontend_workers::{
+use jethac_forge_workers::{
     AttachError, PayloadBindingKey, PreparedWorker, SessionIdentity, TerminalKind, TreeState,
     WorkerCommand, WorkerLimits, WorkerObservation, WorkerRegistration, WorkerSession,
     WorkerSupervisor,
@@ -53,7 +53,7 @@ fn try_prepared_with(
     codec: &RuntimeCodec,
     wall_ms: u64,
     edit: impl FnOnce(&mut WorkerStartT, &mut SessionIdentity),
-) -> tools_frontend_workers::Result<PreparedWorker> {
+) -> jethac_forge_workers::Result<PreparedWorker> {
     let payload = PayloadBindingKey::from_catalog(codec, "WorkerPing").unwrap();
     let mut executor = ExecutorBindingT::default();
     executor.executor_id = "fixture.rust.transport".into();
@@ -256,7 +256,7 @@ fn generated_request_ids_avoid_trusted_ids_and_maximum_nonce_is_supported() {
 
 #[test]
 fn preparation_accepts_exact_nested_artifact_keys() {
-    use tools_frontend_runtime_contracts::{
+    use jethac_forge_runtime_contracts::{
         ArtifactInputT, ArtifactKeyT, BlobRefT, WorkerInputTokenT,
     };
     let codec = runtime_codec();
@@ -309,7 +309,7 @@ impl Drop for Harness {
     }
 }
 
-fn stream_end(events: &[WorkerObservation]) -> tools_frontend_workers::IoStatus {
+fn stream_end(events: &[WorkerObservation]) -> jethac_forge_workers::IoStatus {
     events
         .iter()
         .find_map(|event| match event {
@@ -405,7 +405,7 @@ fn wait_dead(pid: u32, token: u64, maximum: Duration) -> bool {
 
 fn add_input(start: &mut WorkerStartT, namespace: &str, data: &[u8]) {
     use sha2::{Digest, Sha256};
-    use tools_frontend_runtime_contracts::{
+    use jethac_forge_runtime_contracts::{
         ArtifactInputT, ArtifactKeyT, BlobRefT, WorkerInputTokenT,
     };
     let mut key = ArtifactKeyT::default();
@@ -606,7 +606,7 @@ fn fabricated_pong_cannot_refresh_heartbeat() {
 
 #[test]
 fn blocked_start_write_expires_without_observation_polling() {
-    use tools_frontend_runtime_contracts::RevisionPinT;
+    use jethac_forge_runtime_contracts::RevisionPinT;
     let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let codec = Arc::new(runtime_codec());
     let prepared = prepared_with(&codec, 5000, |start, _| {

@@ -1,7 +1,7 @@
 [package]
 name = "slint-design-gallery"
 version = "0.1.0"
-description = "Visual showcase of the jethaforge Slint design system across Dark and Light themes"
+description = "Visual showcase of the Forge Slint design system across Dark and Light themes"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
@@ -9,7 +9,7 @@ publish = false
 workspace = "../../crates/tools-frontend-slint"
 
 [dependencies]
-tools-frontend-slint = { workspace = true }
+jethac-forge-slint = { workspace = true }
 slint = { workspace = true }
 png = "0.18"
 

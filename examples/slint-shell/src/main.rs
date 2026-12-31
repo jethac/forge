@@ -1,4 +1,4 @@
-//! The tools-frontend-slint example: every shell component, a docking
+//! The jethac-forge-slint example: every shell component, a docking
 //! workspace whose panels can be dragged out into new native windows, and
 //! both viewports drawn with wgpu 30 on the device the host created and
 //! shared with Slint (and with the app: the example uploads its own vertex
@@ -19,29 +19,29 @@ use std::time::{Duration, Instant};
 
 use glam::Vec3;
 use slint::ComponentHandle;
-use tools_frontend_slint::docking::{
+use jethac_forge_slint::docking::{
     DockPanelSpec, DockingRegistration, NamedSlotWidths, create_named_slot_layout,
 };
-use tools_frontend_slint::gpu::{GpuContext, GpuOptions, wgpu};
-use tools_frontend_slint::preferences::JsonFilePreferenceStore;
-use tools_frontend_slint::settings::{
+use jethac_forge_slint::gpu::{GpuContext, GpuOptions, wgpu};
+use jethac_forge_slint::preferences::JsonFilePreferenceStore;
+use jethac_forge_slint::settings::{
     DraftValue, SettingField, SettingKind as FieldKind, SettingScope, SettingsCategory,
     SettingsDraft, SettingsRegistration, load_draft,
 };
-use tools_frontend_slint::toasts::{ToastAction, ToastKind as Kind, ToastOptions};
-use tools_frontend_slint::viewport::controller::{ViewportEvent, ViewportHost};
-use tools_frontend_slint::viewport::gizmo::{GizmoMode, GizmoOptions};
-use tools_frontend_slint::viewport::render::{ExternalMesh, ExternalPath2D};
-use tools_frontend_slint::viewport::types::{
+use jethac_forge_slint::toasts::{ToastAction, ToastKind as Kind, ToastOptions};
+use jethac_forge_slint::viewport::controller::{ViewportEvent, ViewportHost};
+use jethac_forge_slint::viewport::gizmo::{GizmoMode, GizmoOptions};
+use jethac_forge_slint::viewport::render::{ExternalMesh, ExternalPath2D};
+use jethac_forge_slint::viewport::types::{
     MeshColor, MeshDescriptor, MeshIndices, MeshTransform, PathDescriptor, Point2D, Revision,
 };
-use tools_frontend_slint::windows::{
+use jethac_forge_slint::windows::{
     HostedWindow, ShellHostedWindow, WindowFactory, WindowHost, WindowIdentity,
 };
-use tools_frontend_slint::{Action, Commands, DockHooks, Menu, MenuItem, ShellWindow, ThemeName};
+use jethac_forge_slint::{Action, Commands, DockHooks, Menu, MenuItem, ShellWindow, ThemeName};
 
 slint::include_modules!();
-tools_frontend_slint::shell_window!(AppWindow);
+jethac_forge_slint::shell_window!(AppWindow);
 
 const PANELS: [(&str, &str, bool); 6] = [
     ("library", "Library", false),
@@ -146,7 +146,7 @@ fn settings_registration(theme: Rc<dyn Fn(&str)>) -> SettingsRegistration {
     registration.store = Some(Arc::new(JsonFilePreferenceStore::new(
         std::env::temp_dir().join("slint-shell-example"),
     )));
-    registration.appearance = Some(tools_frontend_slint::settings::AppearanceBinding {
+    registration.appearance = Some(jethac_forge_slint::settings::AppearanceBinding {
         field_id: "theme".into(),
         on_value_change: theme,
     });
@@ -470,7 +470,7 @@ fn commands(host: &WindowHost, identity: &WindowIdentity, app: &Rc<App>) -> Rc<C
                     "View",
                     vec![
                         MenuItem::of("view.theme"),
-                        MenuItem::of(tools_frontend_slint::commands::SETTINGS_ACTION_ID),
+                        MenuItem::of(jethac_forge_slint::commands::SETTINGS_ACTION_ID),
                     ],
                 ),
                 Menu::new(
@@ -509,7 +509,7 @@ fn factory(app: Rc<App>) -> WindowFactory {
             });
             let catalogue = commands(host, identity, &app);
 
-            let toasts = tools_frontend_slint::install_toasts(&window);
+            let toasts = jethac_forge_slint::install_toasts(&window);
             let toast_source = toasts.clone();
             window.on_show_toast(move |kind| {
                 let _ = match kind.as_str() {
@@ -558,7 +558,7 @@ fn factory(app: Rc<App>) -> WindowFactory {
                     app.set_theme(value == "dark");
                 }
             });
-            let _settings = tools_frontend_slint::install_settings(
+            let _settings = jethac_forge_slint::install_settings(
                 &window,
                 settings_registration(theme_preview),
                 SettingsDraft::new(),
@@ -579,7 +579,7 @@ fn factory(app: Rc<App>) -> WindowFactory {
                 std::env::temp_dir().join("slint-shell-example"),
             )));
             registration.host_scope = Some(identity.persistence_scope());
-            let dock = tools_frontend_slint::install_dock(
+            let dock = jethac_forge_slint::install_dock(
                 &window,
                 panels(),
                 create_named_slot_layout(NamedSlotWidths::default()),
@@ -587,7 +587,7 @@ fn factory(app: Rc<App>) -> WindowFactory {
                 hooks,
             );
 
-            let viewports = tools_frontend_slint::install_viewports(&window, app.gpu.clone());
+            let viewports = jethac_forge_slint::install_viewports(&window, app.gpu.clone());
             setup_viewports(&app.gpu, &viewports, &window.as_weak());
             let hosted = ShellHostedWindow::new(host, identity, window, dock);
             // Set through the hosted window so the Window menu stays current as panels move.
@@ -659,7 +659,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (app, host) = (app.clone(), host.clone());
         slint::Timer::single_shot(Duration::from_millis(500), move || {
             let window = app.windows.borrow()[0].hosted.clone();
-            let monitors = tools_frontend_slint::windows::monitors(window.window.window());
+            let monitors = jethac_forge_slint::windows::monitors(window.window.window());
             for monitor in &monitors {
                 println!(
                     "monitor {:?} at {},{} size {}x{} scale {} primary {}",
@@ -672,8 +672,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     monitor.primary
                 );
             }
-            let at = tools_frontend_slint::windows::HostedWindow::position(&*window);
-            let other = tools_frontend_slint::windows::point_on_other_monitor(&monitors, at, 40.0);
+            let at = jethac_forge_slint::windows::HostedWindow::position(&*window);
+            let other = jethac_forge_slint::windows::point_on_other_monitor(&monitors, at, 40.0);
             println!(
                 "main window at {},{}; another monitor: {:?}",
                 at.0, at.1, other
@@ -694,7 +694,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 .iter()
                                 .find(|open| open.id == id)
                                 .map(|open| {
-                                    tools_frontend_slint::windows::HostedWindow::position(
+                                    jethac_forge_slint::windows::HostedWindow::position(
                                         &*open.hosted,
                                     )
                                 });

@@ -83,7 +83,7 @@ Resolution: shared docking storage now scopes the complete layout library by app
 - Executed static React rendering for the initial ownership mismatch.
 - Ran `npm test -- packages/ui/src/docking packages/host/src/session.test.ts packages/host/src/browser.test.ts`. At 21:01 JST, 28 tests passed and four newly added ownership regression tests failed because the new snapshot APIs had not yet been implemented. This run overlapped the host owner's deliberate test-first fix and is not a claim that the final implementation fails those tests.
 - Independent verification after fixes at 21:12 JST: `npm test -- packages/ui/src/docking packages/host` passed **37 tests in five files**, including TS → Rust → TS host codec transport.
-- Independent native verification: `cargo test -p tools-frontend-host-tauri --lib` passed **nine tests**, including nested transfer/reload/close and pending-destination exclusion.
+- Independent native verification: `cargo test -p jethac-forge-host-tauri --lib` passed **nine tests**, including nested transfer/reload/close and pending-destination exclusion.
 - Independently reran both original race scripts against rebuilt distribution exports, supplying the revised protocol's authority revisions: ownership remained empty and no false return events were emitted.
 - Independently reran source initial-render ownership and two-window layout saves against rebuilt distribution exports: only the owned pane rendered, and main layout/preset/selection were unchanged after the child save.
 - The bounded review findings WD-01, WD-02, and WD-03 are resolved. This approval concerns the reviewed ownership, docking, and persistence paths; it does not claim whole-application completion or replace actual native UI verification.

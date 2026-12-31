@@ -1,14 +1,14 @@
-use tools_frontend_geometry::boundary::{CurveLoop, DirectedCurve};
-use tools_frontend_geometry::curve_ops::offset_span::{
+use jethac_forge_geometry::boundary::{CurveLoop, DirectedCurve};
+use jethac_forge_geometry::curve_ops::offset_span::{
     OffsetSpanInput, OriginalOffsetTopology, offset_composed_curve_chain,
 };
-use tools_frontend_geometry::curve_ops::{
+use jethac_forge_geometry::curve_ops::{
     ComposedCurveSpan, ParameterInterval, composed_interval_length,
 };
-use tools_frontend_geometry::offset::{
+use jethac_forge_geometry::offset::{
     OffsetFinding, OffsetJoin, OffsetKnot, OffsetOptions, OffsetProfile, offset_curve_chain,
 };
-use tools_frontend_geometry::{Curve, GeometryError, Point2};
+use jethac_forge_geometry::{Curve, GeometryError, Point2};
 fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y).unwrap()
 }
@@ -62,7 +62,7 @@ fn rectangle() -> Vec<OffsetSpanInput> {
         })
         .collect()
 }
-fn measured_output(result: &tools_frontend_geometry::offset::OffsetResult) -> f64 {
+fn measured_output(result: &jethac_forge_geometry::offset::OffsetResult) -> f64 {
     result
         .loops
         .iter()
@@ -168,7 +168,7 @@ fn actual_partial_hem_constant_width_steps_keep_bounded_native_bevels() {
                     .iter()
                     .filter(|m| {
                         m.source_curve == source
-                            && m.kind == tools_frontend_geometry::offset::OffsetMappingKind::Join
+                            && m.kind == jethac_forge_geometry::offset::OffsetMappingKind::Join
                     })
                     .collect::<Vec<_>>();
                 assert_eq!(maps.len(), 1);
@@ -213,7 +213,7 @@ fn exact_line_step_proof_preserves_diagonal_and_reversed_sources() {
                 .iter()
                 .filter(|m| {
                     m.source_curve == 0
-                        && m.kind == tools_frontend_geometry::offset::OffsetMappingKind::Join
+                        && m.kind == jethac_forge_geometry::offset::OffsetMappingKind::Join
                 })
                 .collect::<Vec<_>>();
             assert_eq!(maps.len(), 1);
@@ -236,7 +236,7 @@ fn omitted_exact_line_width_step_charges_the_entire_missing_connector() {
             .offset
             .correspondences
             .iter()
-            .all(|m| m.kind != tools_frontend_geometry::offset::OffsetMappingKind::Join)
+            .all(|m| m.kind != jethac_forge_geometry::offset::OffsetMappingKind::Join)
     );
     assert!(
         (measured_output(&result.offset) - (2. + 2. * width)).abs() <= result.offset.length_error_m
@@ -299,7 +299,7 @@ fn exact_identity_preserves_existing_numeric_and_topology_results() {
     let mut inputs = rectangle();
     for item in &mut inputs {
         let restriction =
-            tools_frontend_geometry::curve_ops::restrict_composed_curve(&item.source, 1e-10, 24)
+            jethac_forge_geometry::curve_ops::restrict_composed_curve(&item.source, 1e-10, 24)
                 .unwrap();
         item.source = ComposedCurveSpan {
             curve: restriction.geometry,
@@ -433,7 +433,7 @@ fn reversed_original_curves_and_bases_keep_directed_correspondence() {
     let mut inputs = rectangle();
     for item in &mut inputs {
         item.source.curve =
-            tools_frontend_geometry::curve_ops::reversed(&item.source.curve).unwrap();
+            jethac_forge_geometry::curve_ops::reversed(&item.source.curve).unwrap();
         item.source.base = range(0.75, 0.25);
     }
     let result =
@@ -443,7 +443,7 @@ fn reversed_original_curves_and_bases_keep_directed_correspondence() {
         result
             .correspondences
             .iter()
-            .filter(|m| m.kind == tools_frontend_geometry::offset::OffsetMappingKind::Offset)
+            .filter(|m| m.kind == jethac_forge_geometry::offset::OffsetMappingKind::Offset)
             .all(|m| m.native_interval.start > m.native_interval.end)
     );
     assert_eq!(result.inputs, inputs);
@@ -457,7 +457,7 @@ fn ordinary_partial_cubic_variable_profile_fits_the_app_budget() {
         fractions: range(0.2, 0.8),
     };
     let restriction =
-        tools_frontend_geometry::curve_ops::restrict_composed_curve(&original, 1e-12, 24).unwrap();
+        jethac_forge_geometry::curve_ops::restrict_composed_curve(&original, 1e-12, 24).unwrap();
     let a = restriction.geometry.evaluate(0.).unwrap();
     let b = restriction.geometry.evaluate(1.).unwrap();
     let mut inputs = vec![input(original, 0.01)];
@@ -498,7 +498,7 @@ fn original_fraction_length_and_map_are_not_replaced_by_the_materialized_trim() 
         fractions: range(0.3, 0.3001),
     };
     let restriction =
-        tools_frontend_geometry::curve_ops::restrict_composed_curve(&source, 1e-12, 24).unwrap();
+        jethac_forge_geometry::curve_ops::restrict_composed_curve(&source, 1e-12, 24).unwrap();
     let a = restriction.geometry.evaluate(0.).unwrap();
     let b = restriction.geometry.evaluate(1.).unwrap();
     let mut inputs = vec![input(source.clone(), 0.)];
@@ -526,7 +526,7 @@ fn original_fraction_length_and_map_are_not_replaced_by_the_materialized_trim() 
         .iter()
         .find(|m| {
             m.source_span == 0
-                && m.kind == tools_frontend_geometry::offset::OffsetMappingKind::Offset
+                && m.kind == jethac_forge_geometry::offset::OffsetMappingKind::Offset
         })
         .unwrap();
     assert_eq!(map.local_interval, range(0., 1.));

@@ -1,6 +1,6 @@
 use serde_json::Value;
 use std::path::PathBuf;
-use tools_frontend_runtime_contracts::runtime_codec;
+use jethac_forge_runtime_contracts::runtime_codec;
 fn main() {
     let args: Vec<_> = std::env::args().collect();
     let fixtures: Value = serde_json::from_slice(&std::fs::read(&args[2]).unwrap()).unwrap();

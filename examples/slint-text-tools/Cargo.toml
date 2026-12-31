@@ -10,7 +10,7 @@ publish = false
 workspace = "../../crates/tools-frontend-slint"
 
 [dependencies]
-tools-frontend-slint = { workspace = true }
+jethac-forge-slint = { workspace = true }
 slint = { workspace = true }
 png = "0.18"
 

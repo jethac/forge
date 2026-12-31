@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use tools_frontend_runtime_contracts::runtime_codec;
+use jethac_forge_runtime_contracts::runtime_codec;
 fn fixtures() -> Value {
     serde_json::from_str(include_str!("../../../schemas/runtime/tests/fixtures.json")).unwrap()
 }
@@ -26,7 +26,7 @@ fn malformed_scalars_and_nested_alias_budgets_fail_before_expansion() {
         let mut codec = runtime_codec();
         if case["external_registration"].is_object() {
             static META: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
-            let external = tools_frontend_contracts::Codec {
+            let external = jethac_forge_contracts::Codec {
                 metadata: META.get_or_init(|| {
                     serde_json::from_str(include_str!(
                         "../../../schemas/runtime/generated/projection.json"
@@ -165,9 +165,9 @@ mod retained_v1 {
             "/tests/generated/v1/projection_generated.rs"
         ));
     }
-    pub fn codec() -> tools_frontend_contracts::Codec<'static> {
+    pub fn codec() -> jethac_forge_contracts::Codec<'static> {
         static META: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
-        tools_frontend_contracts::Codec {
+        jethac_forge_contracts::Codec {
             metadata: META.get_or_init(|| {
                 serde_json::from_str(include_str!(
                     "../../../schemas/runtime/tests/generated/v1/projection.json"
@@ -192,9 +192,9 @@ mod retained_v2 {
             "/tests/generated/v2/projection_generated.rs"
         ));
     }
-    pub fn codec() -> tools_frontend_contracts::Codec<'static> {
+    pub fn codec() -> jethac_forge_contracts::Codec<'static> {
         static META: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
-        tools_frontend_contracts::Codec {
+        jethac_forge_contracts::Codec {
             metadata: META.get_or_init(|| {
                 serde_json::from_str(include_str!(
                     "../../../schemas/runtime/tests/generated/v2/projection.json"

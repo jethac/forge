@@ -1,12 +1,12 @@
 //! Emits the committed cross-language fixtures under schemas/geometry/tests/fixtures/:
 //! one binary per payload root plus a manifest.json with hex digests and the
 //! salient values readers in TS and Python must reproduce.
-//! Run: cargo run -p tools-frontend-geometry-contracts --example write_fixtures
+//! Run: cargo run -p jethac-forge-geometry-contracts --example write_fixtures
 use std::path::PathBuf;
-use tools_frontend_contracts::DecodeLimits;
-use tools_frontend_geometry_contracts as geom;
-use tools_frontend_mesh::skin::{Influence, Joint, Pose, Rig, Skin};
-use tools_frontend_mesh::{Mat4, Mesh};
+use jethac_forge_contracts::DecodeLimits;
+use jethac_forge_geometry_contracts as geom;
+use jethac_forge_mesh::skin::{Influence, Joint, Pose, Rig, Skin};
+use jethac_forge_mesh::{Mat4, Mesh};
 
 const I: Mat4 = [
     1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,

@@ -1,8 +1,8 @@
 //! Wire-level checks: f64 bit patterns, u64 id space, presence vs defaults,
 //! file identifier, and fixture regeneration determinism.
-use tools_frontend_contracts::{table_field_present, DecodeBudget, DecodeLimits};
-use tools_frontend_geometry_contracts as geom;
-use tools_frontend_mesh::Mesh;
+use jethac_forge_contracts::{table_field_present, DecodeBudget, DecodeLimits};
+use jethac_forge_geometry_contracts as geom;
+use jethac_forge_mesh::Mesh;
 
 fn limits() -> DecodeLimits { DecodeLimits::default() }
 

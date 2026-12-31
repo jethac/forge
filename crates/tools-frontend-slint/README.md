@@ -1,6 +1,6 @@
-# tools-frontend-slint
+# jethac-forge-slint
 
-The Slint version of the jethaforge application shell, for desktop tools.
+The Slint version of the Forge application shell, for desktop tools.
 Atelier is the first consumer. It looks the same as `packages/ui`, the React
 shell, and the React packages stay in place for tools that haven't migrated.
 
@@ -47,20 +47,20 @@ windows. The Rust side drives the library's globals through the
 `build.rs`:
 
 ```rust
-let ui = std::path::PathBuf::from(std::env::var_os("DEP_TOOLS_FRONTEND_SLINT_UI").unwrap());
+let ui = std::path::PathBuf::from(std::env::var_os("DEP_JETHAC_FORGE_SLINT_UI").unwrap());
 let config = slint_build::CompilerConfiguration::new()
-    .with_library_paths(std::collections::HashMap::from([("jethaforge".to_string(), ui)]));
+    .with_library_paths(std::collections::HashMap::from([("forge".to_string(), ui)]));
 slint_build::compile_with_config("ui/app.slint", config).unwrap();
 ```
 
 `ui/app.slint`:
 
 ```slint
-import { WorkspaceShell, Panel, Label } from "@jethaforge";
+import { WorkspaceShell, Panel, Label } from "@forge";
 // The globals and structs the Rust side drives must be exported from the
 // root file. Export exactly these: `export *` would also export components
 // such as MenuBar, which this Slint revision can't generate as roots.
-export { Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame } from "@jethaforge";
+export { Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame } from "@forge";
 
 export component AppWindow inherits WorkspaceShell {
     title-text: "Atelier";
@@ -74,10 +74,10 @@ export component AppWindow inherits WorkspaceShell {
 
 ```rust
 use std::rc::Rc;
-use tools_frontend_slint::{Action, Commands, Menu, MenuItem, ShellWindow, ThemeName};
+use jethac_forge_slint::{Action, Commands, Menu, MenuItem, ShellWindow, ThemeName};
 
 slint::include_modules!();
-tools_frontend_slint::shell_window!(AppWindow);
+jethac_forge_slint::shell_window!(AppWindow);
 
 let window = AppWindow::new()?;
 window.install_runtime();
@@ -95,9 +95,9 @@ window.set_commands(commands.clone());
 window.show_context_menu(&commands, &[MenuItem::of("file.new")], 120.0, 80.0);
 
 // Toasts and the settings screen are per window.
-let toasts = tools_frontend_slint::install_toasts(&window);
+let toasts = jethac_forge_slint::install_toasts(&window);
 toasts.success("Saved");
-let settings = tools_frontend_slint::install_settings(&window, registration, Default::default());
+let settings = jethac_forge_slint::install_settings(&window, registration, Default::default());
 ```
 
 ### Depending on the crate from another repository
@@ -175,11 +175,11 @@ export component AppWindow inherits WorkspaceShell {
 ```
 
 ```rust
-use tools_frontend_slint::docking::{create_named_slot_layout, DockPanelSpec, DockingRegistration, NamedSlotWidths};
+use jethac_forge_slint::docking::{create_named_slot_layout, DockPanelSpec, DockingRegistration, NamedSlotWidths};
 
 let mut registration = DockingRegistration::new("atelier");
 registration.preference_store = Some(store); // named layouts persist here
-let dock = tools_frontend_slint::install_dock(
+let dock = jethac_forge_slint::install_dock(
     &window,
     vec![DockPanelSpec::new("library", "Library"), DockPanelSpec::new("view-3d", "3D view").viewport()],
     create_named_slot_layout(NamedSlotWidths::default()),
@@ -257,7 +257,7 @@ wgpu 30.
 let gpu = GpuContext::new(&GpuOptions::default())?;
 gpu.select_slint_backend()?; // before any window exists
 let window = AppWindow::new()?;
-let viewports = tools_frontend_slint::install_viewports(&window, gpu.clone());
+let viewports = jethac_forge_slint::install_viewports(&window, gpu.clone());
 let plan = viewports.add_2d("plan");     // Viewport2D { viewport-id: "plan"; }
 plan.set_paths(paths);
 plan.on_pick(|hit| { /* ... */ });
@@ -384,7 +384,7 @@ the measurements, the limits and the fork changes still wanted.
   Replacing one match is one undo step and so is Replace all
   (Ctrl+Alt+Enter in the replace field). The app can drive it too: `open-find(replace)`,
   `find-query`, `find-next()`, `replace-all()`, `find-count`, `find-status`.
-  The search itself is `tools_frontend_slint::find`, usable on any text.
+  The search itself is `jethac_forge_slint::find`, usable on any text.
   **The context menu** (right click, the Menu key, Shift+F10) has Undo, Redo,
   Cut, Copy, Paste, Select all and Find. Put the app's own entries above
   them with `context-items: [MenuEntry]`; choosing one calls
@@ -406,7 +406,7 @@ the measurements, the limits and the fork changes still wanted.
   told it. A click on an `interactive` one (a link) calls
   `mark-activated(target)`; `activate-mark()` does the same from the
   keyboard for the one under the caret. Build the list in Rust with
-  `tools_frontend_slint::editor_marks!(&marks)`, and export `EditorMark` and
+  `jethac_forge_slint::editor_marks!(&marks)`, and export `EditorMark` and
   `MarkStyle` from the app's root `.slint` file. Update it in `edited`.
   The older `marks` + `marks-text` + `show-marks` (a `StyledText` under the
   text) still works but costs a second layout of the text and can only
@@ -426,7 +426,7 @@ the measurements, the limits and the fork changes still wanted.
   Backspace also removes an emoji made of several characters (a flag, a
   family, a skin tone) whole. Every app's root `.slint` file must now export `EditorMark`
   and `MarkStyle`, used or not, because `ShellRuntime` names them.
-- **Spell checking** is `tools_frontend_slint::spell`. Hold a
+- **Spell checking** is `jethac_forge_slint::spell`. Hold a
   `SpellSession::for_language("en-GB")` per editor (`None` when the system
   has no checker for the language). In `edited`, add `session.marks(text)`
   to the editor's decorations: they are squiggles labelled "Spelling: word",
@@ -556,7 +556,7 @@ list named by its `summary`, with its beats and shared scenes as items in
 order. The place the selection moves to is announced, and when only the
 thread changes (Down on a shared scene) the thread is.
 
-Wiring: call `tools_frontend_slint::thread_map!(AppWindow);` once and
+Wiring: call `jethac_forge_slint::thread_map!(AppWindow);` once and
 `window.install_thread_map()` at start-up. The app's root `.slint` file has
 to export `MapRuntime`, `MapThread`, `MapSpan`, `MapBeat`, `MapSharedScene`,
 `MapStroke`, `MapPlace`, `MapLayout`, `MapMove`, `MapGridCell`,

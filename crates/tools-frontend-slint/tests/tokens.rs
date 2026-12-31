@@ -3,7 +3,7 @@
 //! it and fails when the committed copies differ.
 //!
 //! Regenerate after changing tokens.ts:
-//! `UPDATE_TOKENS=1 cargo test -p tools-frontend-slint --test tokens`
+//! `UPDATE_TOKENS=1 cargo test -p jethac-forge-slint --test tokens`
 
 use std::{fs, path::PathBuf};
 

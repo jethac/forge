@@ -20,4 +20,4 @@ tauri = { version = "2.11.0" }
 tauri-plugin-log = "2"
 # Shared native window host. In-repo example: consume the checkout, matching the npm
 # `file:../..` wiring. A real consumer pins a Git rev here; see README.md.
-tools-frontend-host-tauri = { path = "../../../crates/tools-frontend-host-tauri" }
+jethac-forge-host-tauri = { path = "../../../crates/tools-frontend-host-tauri" }

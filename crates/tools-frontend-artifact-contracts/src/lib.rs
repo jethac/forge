@@ -11,9 +11,9 @@ pub mod field_ids;
 mod projection_generated;
 pub use payload_reference_generated::tools_frontend::artifacts::v1::*;
 /// Standalone artifact-reference codec over the raw verifier.
-pub fn artifact_codec() -> tools_frontend_contracts::Codec<'static> {
+pub fn artifact_codec() -> jethac_forge_contracts::Codec<'static> {
     static METADATA: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
-    tools_frontend_contracts::Codec {
+    jethac_forge_contracts::Codec {
         metadata: METADATA.get_or_init(|| {
             serde_json::from_str(include_str!("../../../schemas/artifacts/generated/projection.json"))
                 .expect("generated artifact descriptor")

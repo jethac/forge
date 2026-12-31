@@ -62,7 +62,7 @@ Tauri plugin.
 
 Three pieces are required, and all three are in `src-tauri/`:
 
-1. **Install the plugin** — `src/lib.rs` adds `.plugin(tools_frontend_host_tauri::init())`
+1. **Install the plugin** — `src/lib.rs` adds `.plugin(jethac_forge_host_tauri::init())`
    to the Tauri builder.
 2. **Permit the plugin in every window** — `capabilities/shared-window-host.json` grants
    `tools-frontend-host:default`. The `windows` list must cover both the initial window
@@ -80,11 +80,11 @@ Secondary windows load the same frontend entrypoint, so `src/host.ts` branches o
 Inside this repository the example consumes the checkout it lives in:
 
 ```json
-{ "@jethac/tools-frontend-stack": "file:../.." }
+{ "@jethac/forge": "file:../.." }
 ```
 
 ```toml
-tools-frontend-host-tauri = { path = "../../../crates/tools-frontend-host-tauri" }
+jethac-forge-host-tauri = { path = "../../../crates/tools-frontend-host-tauri" }
 ```
 
 That keeps the example honest — it compiles against the code in the same commit, so an
@@ -97,7 +97,7 @@ A real consumer does not write that. It pins one reviewed commit in both ecosyst
 ```json
 {
   "dependencies": {
-    "@jethac/tools-frontend-stack": "git+https://github.com/jethac/tools-frontend-stack.git#FULL_COMMIT_SHA",
+    "@jethac/forge": "git+https://github.com/jethac/forge.git#FULL_COMMIT_SHA",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   }
@@ -106,7 +106,7 @@ A real consumer does not write that. It pins one reviewed commit in both ecosyst
 
 ```toml
 [dependencies]
-tools-frontend-host-tauri = { git = "https://github.com/jethac/tools-frontend-stack.git", rev = "FULL_COMMIT_SHA" }
+jethac-forge-host-tauri = { git = "https://github.com/jethac/forge.git", rev = "FULL_COMMIT_SHA" }
 ```
 
 Use the same 40-character SHA in both, and commit the resulting `package-lock.json` and

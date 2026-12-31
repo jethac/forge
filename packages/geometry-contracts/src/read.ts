@@ -1,6 +1,6 @@
 import * as flatbuffers from 'flatbuffers';
-import { createCodec, normalizeLimits } from '@jethac/tools-frontend-stack/contracts';
-import type { DecodeBudget, DecodeLimits } from '@jethac/tools-frontend-stack/contracts';
+import { createCodec, normalizeLimits } from '@jethac/forge/contracts';
+import type { DecodeBudget, DecodeLimits } from '@jethac/forge/contracts';
 import { metadata } from './generated/metadata';
 import { MeshArtifact } from './generated/app/geometry/v1/mesh-artifact';
 import { TopologyArtifact } from './generated/app/geometry/v1/topology-artifact';

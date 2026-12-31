@@ -12,7 +12,7 @@ export global ShellRuntime {
     pure callback byte-length(text: string) -> int;
     /// The text between two byte offsets ("" when they are not character boundaries).
     pure callback byte-slice(text: string, start: int, end: int) -> string;
-    /// Find (`tools_frontend_slint::find`). The match to go to from byte offset
+    /// Find (`jethac_forge_slint::find`). The match to go to from byte offset
     /// `from`: with `direction` 1 the first one starting at or after it, with -1
     /// the last one starting before it, wrapping. Returns
     /// `[start, end, index, count]`, or `[-1, -1, -1, 0]` when nothing matches.

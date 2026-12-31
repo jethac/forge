@@ -1,12 +1,12 @@
 fn main() {
-    // Registered by tools-frontend-slint's build script (`links`).
+    // Registered by jethac-forge-slint's build script (`links`).
     let ui = std::path::PathBuf::from(
-        std::env::var_os("DEP_TOOLS_FRONTEND_SLINT_UI")
-            .expect("tools-frontend-slint exports its Slint library"),
+        std::env::var_os("DEP_JETHAC_FORGE_SLINT_UI")
+            .expect("jethac-forge-slint exports its Slint library"),
     );
     let config = slint_build::CompilerConfiguration::new()
         .with_library_paths(std::collections::HashMap::from([(
-            "jethaforge".to_string(),
+            "forge".to_string(),
             ui,
         )]))
         .with_style("fluent".into());

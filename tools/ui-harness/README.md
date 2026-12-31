@@ -3,7 +3,7 @@
 Automated checks that used to need a person at the keyboard: typing through
 the real Japanese IME the user has (and the Microsoft Korean IME), and hearing what a screen reader says. It
 drives any Windows app that has a UI Automation tree. Nothing in it is
-specific to jethaForge or Slint, so an app points it at its own window.
+specific to Forge or Slint, so an app points it at its own window.
 
 - `UiHarness.psm1`: the PowerShell module. Start an app, send real key
   presses, read text fields and carets through UI Automation, switch on the
@@ -23,7 +23,7 @@ specific to jethaForge or Slint, so an app points it at its own window.
   to the user's input languages while it runs and takes it out again.
 - `Test-Clusters.ps1`: emoji and combining sequences in one text field.
 - `Test-Nvda.ps1`: runs a list of steps under NVDA and checks the speech.
-- `checks/`: jethaForge's own use of both, against the text-tools spike.
+- `checks/`: Forge's own use of both, against the text-tools spike.
 
 Windows PowerShell 5.1 is enough. There is nothing to build.
 
@@ -213,7 +213,7 @@ Things to know:
   those shells use `-Command`:
   `powershell -NoProfile -ExecutionPolicy Bypass -Command "& 'tools\ui-harness\Test-Ime.ps1' -Exe app.exe -Arguments @('--a','b') -EditName 'Scene text'; exit $LASTEXITCODE"`.
 
-## jethaForge's own checks
+## Forge's own checks
 
 ```sh
 cargo build --release --manifest-path crates/tools-frontend-slint/Cargo.toml -p slint-text-tools-spike

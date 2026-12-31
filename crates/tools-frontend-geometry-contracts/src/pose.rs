@@ -2,8 +2,8 @@
 //! `local` is an absolute per-joint replacement, not a delta from bind pose.
 use crate::validation::*;
 use crate::*;
-use tools_frontend_contracts::{DecodeBudget, DecodeLimits};
-use tools_frontend_mesh::skin::Pose;
+use jethac_forge_contracts::{DecodeBudget, DecodeLimits};
+use jethac_forge_mesh::skin::Pose;
 
 fn admit(pose: &Pose, limits: &DecodeLimits, budget: &mut DecodeBudget) -> Result<(), String> {
     check_table(budget, limits)?;

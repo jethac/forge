@@ -1,8 +1,8 @@
 //! A provider-shaped payload stays inside the declared limits and round-trips.
-use tools_frontend_contracts::{DecodeBudget, DecodeLimits};
-use tools_frontend_geometry_contracts as geom;
-use tools_frontend_mesh::skin::{Influence, Joint, Pose, Rig, Skin};
-use tools_frontend_mesh::{Mat4, Mesh};
+use jethac_forge_contracts::{DecodeBudget, DecodeLimits};
+use jethac_forge_geometry_contracts as geom;
+use jethac_forge_mesh::skin::{Influence, Joint, Pose, Rig, Skin};
+use jethac_forge_mesh::{Mat4, Mesh};
 
 fn limits() -> DecodeLimits {
     DecodeLimits::default()

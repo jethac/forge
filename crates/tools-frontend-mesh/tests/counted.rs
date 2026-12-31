@@ -1,8 +1,8 @@
-use tools_frontend_mesh::transform::transform_mesh_counted;
-use tools_frontend_mesh::validate::{
+use jethac_forge_mesh::transform::transform_mesh_counted;
+use jethac_forge_mesh::validate::{
     mesh_tolerance, mesh_tolerance_counted, validate_mesh_counted,
 };
-use tools_frontend_mesh::{Check, Mat4, Mesh, MeshProfile};
+use jethac_forge_mesh::{Check, Mat4, Mesh, MeshProfile};
 
 fn mesh() -> Mesh {
     Mesh {

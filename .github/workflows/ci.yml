@@ -54,7 +54,7 @@ jobs:
           for d in "$HOME/.cargo/bin" /usr/local/cargo/bin ${CARGO_HOME:+$CARGO_HOME/bin}; do
             if [ -d "$d" ]; then echo "$d" >> "$GITHUB_PATH"; fi
           done
-      - run: cargo +stable build --locked -p tools-frontend-host-tauri --example host_codec_roundtrip
+      - run: cargo +stable build --locked -p jethac-forge-host-tauri --example host_codec_roundtrip
       # packages/host/src/cross-language.test.ts spawns a plain `cargo run` for
       # the same example. Without a pin it gets rustup's DEFAULT toolchain, and
       # on the self-hosted runner that is 1.85.0 (the MSRV job installs it), so
@@ -86,12 +86,12 @@ jobs:
       - run: rustup toolchain install 1.85.0 --profile minimal
       - run: >-
           cargo +1.85.0 test --locked
-          -p tools-frontend-geometry
-          -p tools-frontend-mesh
-          -p tools-frontend-runtime-contracts
-          -p tools-frontend-store
-          -p tools-frontend-artifact-contracts
-          -p tools-frontend-geometry-contracts
+          -p jethac-forge-geometry
+          -p jethac-forge-mesh
+          -p jethac-forge-runtime-contracts
+          -p jethac-forge-store
+          -p jethac-forge-artifact-contracts
+          -p jethac-forge-geometry-contracts
 
   rust-stable:
     name: Rust stable
@@ -123,7 +123,7 @@ jobs:
           if ! command -v rustup >/dev/null 2>&1; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           fi
-      # tools-frontend-workers' subprocess tests hard-fail without an installed
+      # jethac-forge-workers' subprocess tests hard-fail without an installed
       # SDK package and a flatbuffers-capable python; build both here.
       - name: Provision worker test environment
         run: |

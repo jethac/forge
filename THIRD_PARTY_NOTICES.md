@@ -4,7 +4,7 @@ Licences of third-party software and assets distributed in this repository or
 linked into its build outputs, beyond ordinary package-manager dependencies
 (which carry their own licence metadata).
 
-## Slint (Rust crate `tools-frontend-slint` and applications built with it)
+## Slint (Rust crate `jethac-forge-slint` and applications built with it)
 
 `crates/tools-frontend-slint` and everything built on it (for example
 `examples/slint-shell` and Atelier) use the Slint toolkit, from the
@@ -25,7 +25,7 @@ What this means for applications:
   its users, for example through a plugin interface.
 - Keep Slint's licence notices in its source code.
 
-## Inter (font bundled by `tools-frontend-slint`)
+## Inter (font bundled by `jethac-forge-slint`)
 
 `crates/tools-frontend-slint/ui/fonts/InterVariable.ttf` is Inter 4.1,
 Copyright (c) 2016 The Inter Project Authors, licensed under the

@@ -1,4 +1,4 @@
-# jethaForge's own run of the harness: the real-IME and NVDA checks against the
+# Forge's own run of the harness: the real-IME and NVDA checks against the
 # text-tools spike. Build the spike first:
 #
 #   cargo build --release --manifest-path crates/tools-frontend-slint/Cargo.toml -p slint-text-tools-spike

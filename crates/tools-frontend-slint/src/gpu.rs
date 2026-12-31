@@ -80,7 +80,7 @@ impl Default for GpuOptions {
                 .unwrap_or(wgpu::PowerPreference::HighPerformance),
             required_features: wgpu::Features::empty(),
             required_limits: None,
-            label: Some("tools-frontend-slint"),
+            label: Some("jethac-forge-slint"),
         }
     }
 }

@@ -1,4 +1,4 @@
-import type { DockPanel } from "@jethac/tools-frontend-stack/ui";
+import type { DockPanel } from "@jethac/forge/ui";
 
 /**
  * Panel IDs are stable identifiers persisted in saved layouts and carried across

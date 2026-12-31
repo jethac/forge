@@ -1,13 +1,13 @@
 # Shared viewports
 
-Import from `@jethac/tools-frontend-stack/viewports`. React and Three.js remain explicit dependencies; these components do not import app models or the workbench UI shell. The root build publishes the viewport entry and TypeScript declarations.
+Import from `@jethac/forge/viewports`. React and Three.js remain explicit dependencies; these components do not import app models or the workbench UI shell. The root build publishes the viewport entry and TypeScript declarations.
 
 ## 3D
 
 `Viewport3D` owns a persistent `ThreeViewportController`, a real Three.js `WebGLRenderer`, `OrbitControls`, cameras, scene, lights, grid, and axis helpers. React publishes render inputs and callbacks; animation runs through `requestAnimationFrame` outside React reconciliation. Selection and camera prop changes do not recreate the renderer. World coordinates are +Y up, −Z forward; transform rotation is XYZ Euler radians.
 
 ```tsx
-import { Viewport3D, type MeshDescriptor } from '@jethac/tools-frontend-stack/viewports';
+import { Viewport3D, type MeshDescriptor } from '@jethac/forge/viewports';
 
 const meshes: MeshDescriptor[] = [{
   entityId: 'mesh-17', revision: 42,

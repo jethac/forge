@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use tools_frontend_contracts::{Codec, DecodeBudget, DecodeLimits};
+use jethac_forge_contracts::{Codec, DecodeBudget, DecodeLimits};
 pub const MAX_FRAME_BYTES: usize = 1_048_576;
 const LIMITS: DecodeLimits = DecodeLimits {
     max_bytes: MAX_FRAME_BYTES,

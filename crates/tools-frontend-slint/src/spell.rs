@@ -356,7 +356,7 @@ pub struct SpellMenuItem {
 /// scope.
 ///
 /// ```ignore
-/// window.set_context_items(tools_frontend_slint::spell_menu!(&session.menu(word)));
+/// window.set_context_items(jethac_forge_slint::spell_menu!(&session.menu(word)));
 /// ```
 #[macro_export]
 macro_rules! spell_menu {
@@ -561,7 +561,7 @@ mod tests {
     #[test]
     fn a_dictionary_is_found_whatever_the_case_of_the_tag() {
         let directory =
-            std::env::temp_dir().join(format!("jethaforge-spell-{}", std::process::id()));
+            std::env::temp_dir().join(format!("forge-spell-{}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
         std::fs::write(directory.join("en_US.aff"), "SET UTF-8\n").unwrap();
         std::fs::write(directory.join("en_US.dic"), "1\ncat\n").unwrap();

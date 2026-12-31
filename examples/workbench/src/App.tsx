@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { WindowHostSession } from "@jethac/tools-frontend-stack/host";
+import type { WindowHostSession } from "@jethac/forge/host";
 import {
   ThemeProvider,
   ToastProvider,
@@ -13,8 +13,8 @@ import {
   type MenuDefinition,
   type SettingsRegistration,
   type ThemeName,
-} from "@jethac/tools-frontend-stack/ui";
-import "@jethac/tools-frontend-stack/ui/styles.css";
+} from "@jethac/forge/ui";
+import "@jethac/forge/ui/styles.css";
 import { APP_ID, currentLayout, isTauri } from "./host";
 import { createPanels, type PanelId } from "./panels";
 

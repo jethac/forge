@@ -1,7 +1,7 @@
-use tools_frontend_geometry::curve_ops::{
+use jethac_forge_geometry::curve_ops::{
     ComposedPointEstimate, LengthSearch, ParameterInterval, composed_point_at_length,
 };
-use tools_frontend_geometry::{Curve, GeometryError, Point2};
+use jethac_forge_geometry::{Curve, GeometryError, Point2};
 
 fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y).unwrap()

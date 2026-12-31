@@ -1,4 +1,4 @@
-//! Slint version of the jethaforge application shell.
+//! Slint version of the Forge application shell.
 //!
 //! The visual language is ported from `packages/ui`; colours, spacing and fonts
 //! are generated from `packages/ui/src/tokens.ts` (see `tests/tokens.rs`).
@@ -9,13 +9,13 @@
 //! own windows. In the application's `build.rs`:
 //!
 //! ```ignore
-//! let ui = std::path::PathBuf::from(std::env::var_os("DEP_TOOLS_FRONTEND_SLINT_UI").unwrap());
+//! let ui = std::path::PathBuf::from(std::env::var_os("DEP_JETHAC_FORGE_SLINT_UI").unwrap());
 //! let config = slint_build::CompilerConfiguration::new()
-//!     .with_library_paths(std::collections::HashMap::from([("jethaforge".to_string(), ui)]));
+//!     .with_library_paths(std::collections::HashMap::from([("forge".to_string(), ui)]));
 //! slint_build::compile_with_config("ui/app.slint", config).unwrap();
 //! ```
 //!
-//! The root `.slint` file re-exports the library (`export * from "@jethaforge";`)
+//! The root `.slint` file re-exports the library (`export * from "@forge";`)
 //! so the shell's globals and structs exist in the generated Rust code, and
 //! the Rust side implements [`ShellWindow`] for the generated window with
 //! [`shell_window!`].
@@ -44,15 +44,15 @@ pub use slint;
 pub use theme::{Palette, Rgba8, ThemeName};
 
 /// Absolute path of the Slint library entry (`ui/index.slint`), the same value
-/// build scripts receive as `DEP_TOOLS_FRONTEND_SLINT_UI`.
+/// build scripts receive as `DEP_JETHAC_FORGE_SLINT_UI`.
 pub fn slint_library_path() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("ui")
         .join("index.slint")
 }
 
-/// The name the library is registered under: `import { .. } from "@jethaforge";`.
-pub const SLINT_LIBRARY_NAME: &str = "jethaforge";
+/// The name the library is registered under: `import { .. } from "@forge";`.
+pub const SLINT_LIBRARY_NAME: &str = "forge";
 
 /// Shell operations on an application window generated from `.slint`.
 /// Implement it with [`shell_window!`].
@@ -246,7 +246,7 @@ pub fn install_settings<W: ShellWindow>(
 }
 
 /// Implements [`ShellWindow`] for a generated window type. The window's root
-/// `.slint` file must re-export the library: `export * from "@jethaforge";`.
+/// `.slint` file must re-export the library: `export * from "@forge";`.
 #[macro_export]
 macro_rules! shell_window {
     ($window:ty) => {

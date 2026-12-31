@@ -1,5 +1,5 @@
 use rusqlite::Connection;
-use tools_frontend_store::{Error, Store};
+use jethac_forge_store::{Error, Store};
 
 fn legacy() -> (tempfile::TempDir, Connection) {
     let root = tempfile::tempdir().unwrap();

@@ -1,4 +1,4 @@
-use tools_frontend_mesh::*;
+use jethac_forge_mesh::*;
 
 fn profile() -> MeshProfile {
     MeshProfile {
@@ -305,7 +305,7 @@ fn invalid_anchor_weights_are_never_normalized_silently() {
 #[test]
 fn bounded_nearest_queries_return_exact_surface_positions_and_stable_ties() {
     let m = prism(1.0);
-    let bvh = tools_frontend_mesh::bvh::TriangleBvh::build(&m, &profile()).unwrap();
+    let bvh = jethac_forge_mesh::bvh::TriangleBvh::build(&m, &profile()).unwrap();
     let nearest = bvh.nearest([0.3, 0.9, 0.0], None, 1000).unwrap().unwrap();
     assert!((nearest.distance - 0.1).abs() < 1e-12);
     for (a, e) in nearest.point.position.into_iter().zip([0.2, 0.9, 0.0]) {
@@ -330,7 +330,7 @@ fn bounded_nearest_queries_return_exact_surface_positions_and_stable_ties() {
 #[test]
 fn ray_query_normalizes_direction_and_uses_physical_distance() {
     let m = prism(1.0);
-    let bvh = tools_frontend_mesh::bvh::TriangleBvh::build(&m, &profile()).unwrap();
+    let bvh = jethac_forge_mesh::bvh::TriangleBvh::build(&m, &profile()).unwrap();
     let hit = bvh
         .raycast([1.0, 0.9, 0.0], [-2.0, 0.0, 0.0], 2.0, 1000)
         .unwrap()
@@ -366,7 +366,7 @@ fn nearly_coincident_triangles_do_not_hide_query_budget_exhaustion() {
         m.triangles.push([i * 3, i * 3 + 1, i * 3 + 2]);
         m.face_ids.push(u64::from(i));
     }
-    let bvh = tools_frontend_mesh::bvh::TriangleBvh::build(&m, &profile()).unwrap();
+    let bvh = jethac_forge_mesh::bvh::TriangleBvh::build(&m, &profile()).unwrap();
     assert_eq!(
         bvh.nearest([0.2, 0.2, -1.0], None, 20).unwrap_err().code,
         "work_limit"
@@ -384,7 +384,7 @@ fn affine_inverse_restores_a_translated_sheared_point() {
     let matrix = [
         2.0, 0.0, 0.0, 0.0, 0.5, 3.0, 0.0, 0.0, 0.0, 0.0, -4.0, 0.0, 5.0, -7.0, 2.0, 1.0,
     ];
-    let inverse = tools_frontend_mesh::transform::invert_affine(&matrix, &profile()).unwrap();
+    let inverse = jethac_forge_mesh::transform::invert_affine(&matrix, &profile()).unwrap();
     let mut m = prism(1.0);
     m.positions.push([9.0, -1.0, -10.0]);
     m.vertex_ids.push(999);
@@ -542,7 +542,7 @@ fn mesh_tolerance_uses_extent_and_is_invariant_under_exact_translation() {
     p.position_tolerance = 0.001;
     p.relative_tolerance = 0.001;
     assert!(
-        (tools_frontend_mesh::validate::mesh_tolerance(&mesh, &p).unwrap() - 0.006).abs() < 1e-15
+        (jethac_forge_mesh::validate::mesh_tolerance(&mesh, &p).unwrap() - 0.006).abs() < 1e-15
     );
     for position in &mut mesh.positions {
         for coordinate in position {
@@ -550,11 +550,11 @@ fn mesh_tolerance_uses_extent_and_is_invariant_under_exact_translation() {
         }
     }
     assert!(
-        (tools_frontend_mesh::validate::mesh_tolerance(&mesh, &p).unwrap() - 0.006).abs() < 1e-15
+        (jethac_forge_mesh::validate::mesh_tolerance(&mesh, &p).unwrap() - 0.006).abs() < 1e-15
     );
     p.max_work = 1;
     assert_eq!(
-        tools_frontend_mesh::validate::mesh_tolerance(&mesh, &p)
+        jethac_forge_mesh::validate::mesh_tolerance(&mesh, &p)
             .unwrap_err()
             .code,
         "work_limit"

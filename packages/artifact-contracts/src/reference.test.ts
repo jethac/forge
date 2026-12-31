@@ -4,8 +4,8 @@ import {
   ArtifactDescriptor, ArtifactKey, ArtifactPayloadReference, BlobRef, RevisionPin,
   metadata, payloads, readArtifactPayloadReference,
 } from './index';
-import { createCodec, RawPayloadDispatch } from '@jethac/tools-frontend-stack/contracts';
-import type { PayloadBinding, RegisteredRawCodec } from '@jethac/tools-frontend-stack/contracts';
+import { createCodec, RawPayloadDispatch } from '@jethac/forge/contracts';
+import type { PayloadBinding, RegisteredRawCodec } from '@jethac/forge/contracts';
 
 const codec = createCodec(metadata);
 const referenceBytes = (byteCount: bigint, omitSources = false): Uint8Array => {

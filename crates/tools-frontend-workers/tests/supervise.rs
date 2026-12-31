@@ -11,7 +11,7 @@ use std::io::Read;
 use std::time::{Duration, Instant};
 #[cfg(unix)]
 use tempfile::TempDir;
-use tools_frontend_workers::{WorkerCommand, WorkerSupervisor};
+use jethac_forge_workers::{WorkerCommand, WorkerSupervisor};
 
 #[cfg(unix)]
 fn process_alive(pid: u32) -> bool {

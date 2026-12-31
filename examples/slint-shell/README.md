@@ -1,6 +1,6 @@
 # slint-shell example
 
-Every `tools-frontend-slint` component in one Slint app.
+Every `jethac-forge-slint` component in one Slint app.
 
 - **Shell:** `WorkspaceShell` with menus (including "Move to new window" for
   every panel), the command palette (Ctrl+K), settings (theme preview,

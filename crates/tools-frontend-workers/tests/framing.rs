@@ -1,6 +1,6 @@
 use std::io::{self, Cursor, Read, Write};
 
-use tools_frontend_workers::{WorkerLimits, read_frame, write_frame};
+use jethac_forge_workers::{WorkerLimits, read_frame, write_frame};
 
 const MAXIMUM: u32 = 1_048_576;
 

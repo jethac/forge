@@ -1,9 +1,9 @@
 use std::f64::consts::TAU;
-use tools_frontend_geometry::boundary::{
+use jethac_forge_geometry::boundary::{
     CurveLoop, CurveTopologyTolerance, DirectedCurve, validate_curve_loop,
 };
-use tools_frontend_geometry::offset::*;
-use tools_frontend_geometry::{Curve, Point2, Winding};
+use jethac_forge_geometry::offset::*;
+use jethac_forge_geometry::{Curve, Point2, Winding};
 fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y).unwrap()
 }
@@ -42,9 +42,9 @@ fn constant(chain: &CurveLoop, d: f64) -> Vec<OffsetProfile> {
                     distance_m: d,
                 },
                 OffsetKnot {
-                    source_m: tools_frontend_geometry::curve_ops::interval_length(
+                    source_m: jethac_forge_geometry::curve_ops::interval_length(
                         &c.curve,
-                        tools_frontend_geometry::curve_ops::ParameterInterval {
+                        jethac_forge_geometry::curve_ops::ParameterInterval {
                             start: 0.,
                             end: 1.,
                         },
@@ -229,7 +229,7 @@ fn exhausted_curved_subdivision_is_explicit() {
     );
     assert!(matches!(
         result,
-        Err(tools_frontend_geometry::GeometryError::NumericalLimit { .. })
+        Err(jethac_forge_geometry::GeometryError::NumericalLimit { .. })
     ));
 }
 #[test]
@@ -520,7 +520,7 @@ fn mapped_cubic_refuses_unattainable_precision_with_the_same_finite_work_cap() {
     assert!(
         matches!(
             error,
-            tools_frontend_geometry::GeometryError::NumericalLimit {
+            jethac_forge_geometry::GeometryError::NumericalLimit {
                 operation: "offset arc-map work" | "offset work budget",
                 requested: 131_072.,
                 achievable: 131_073.
@@ -534,7 +534,7 @@ fn mapped_cubic_refuses_unattainable_precision_with_the_same_finite_work_cap() {
 fn reversed_uses_map_to_decreasing_original_parameters() {
     let mut chain = polygon(&[(0., 0.), (0.4, 0.), (0.4, 0.6), (0., 0.6)]);
     for directed in &mut chain.curves {
-        directed.curve = tools_frontend_geometry::curve_ops::reversed(&directed.curve).unwrap();
+        directed.curve = jethac_forge_geometry::curve_ops::reversed(&directed.curve).unwrap();
         directed.reversed = true;
     }
     let result = offset_curve_chain(

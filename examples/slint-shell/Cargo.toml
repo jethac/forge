@@ -1,7 +1,7 @@
 [package]
 name = "slint-shell-example"
 version = "0.1.0"
-description = "Every tools-frontend-slint component: docking with drag-out windows, both viewports on one wgpu 30 device"
+description = "Every jethac-forge-slint component: docking with drag-out windows, both viewports on one wgpu 30 device"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
@@ -10,7 +10,7 @@ publish = false
 workspace = "../../crates/tools-frontend-slint"
 
 [dependencies]
-tools-frontend-slint = { workspace = true }
+jethac-forge-slint = { workspace = true }
 slint = { workspace = true }
 glam = "0.32"
 png = "0.18"

@@ -1,9 +1,9 @@
 [package]
-name = "tools-frontend-mesh"
+name = "jethac-forge-mesh"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
 [lib]
-name = "tools_frontend_mesh"
+name = "jethac_forge_mesh"
 path = "src/lib.rs"

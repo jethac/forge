@@ -1,9 +1,9 @@
 [package]
-name = "tools-frontend-geometry"
+name = "jethac-forge-geometry"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
 [lib]
-name = "tools_frontend_geometry"
+name = "jethac_forge_geometry"
 path = "src/lib.rs"

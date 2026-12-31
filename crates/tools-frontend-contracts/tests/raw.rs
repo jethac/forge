@@ -4,7 +4,7 @@
 mod raw_fixture_generated;
 use raw_fixture_generated::app::fixture::v1::*;
 use serde_json::{json, Value};
-use tools_frontend_contracts::{
+use jethac_forge_contracts::{
     table_field_present, Codec, DecodeBudget, DecodeLimits, PayloadBinding, RawPayloadDispatch,
     RegisteredRawCodec,
 };

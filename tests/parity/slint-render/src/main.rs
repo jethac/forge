@@ -2,22 +2,22 @@
 //! (winit + Skia) and writes `<out>/<id>-<theme>.png`.
 //!
 //! Run under a display server; headless boxes use Xvfb:
-//! `xvfb-run -s "-screen 0 1920x1080x24" cargo run -p tools-frontend-slint-parity -- --out renders/slint`
+//! `xvfb-run -s "-screen 0 1920x1080x24" cargo run -p jethac-forge-slint-parity -- --out renders/slint`
 
 use std::{cell::RefCell, collections::VecDeque, path::PathBuf, rc::Rc, time::Duration};
 
 use serde::Deserialize;
 use slint::ComponentHandle;
-use tools_frontend_slint::docking::{DockPanelSpec, NamedSlotWidths, create_named_slot_layout};
-use tools_frontend_slint::settings::{
+use jethac_forge_slint::docking::{DockPanelSpec, NamedSlotWidths, create_named_slot_layout};
+use jethac_forge_slint::settings::{
     SettingField, SettingKind as FieldKind, SettingScope, SettingsCategory, SettingsDraft,
     SettingsRegistration,
 };
-use tools_frontend_slint::toasts::{ToastAction, ToastKind as Kind, ToastOptions};
-use tools_frontend_slint::{Action, Commands, Menu, MenuItem, ShellWindow, ThemeName};
+use jethac_forge_slint::toasts::{ToastAction, ToastKind as Kind, ToastOptions};
+use jethac_forge_slint::{Action, Commands, Menu, MenuItem, ShellWindow, ThemeName};
 
 slint::include_modules!();
-tools_frontend_slint::shell_window!(Harness);
+jethac_forge_slint::shell_window!(Harness);
 
 #[derive(Deserialize)]
 struct Catalog {
@@ -67,7 +67,7 @@ fn main() {
         24.0,
         20.0,
     );
-    let toasts = tools_frontend_slint::install_toasts(&window);
+    let toasts = jethac_forge_slint::install_toasts(&window);
     toasts.show(
         "Project saved to disk.",
         ToastOptions::kind(Kind::Success)
@@ -87,10 +87,10 @@ fn main() {
             .dismissible(false),
     );
     let settings =
-        tools_frontend_slint::install_settings(&window, sample_settings(), SettingsDraft::new());
+        jethac_forge_slint::install_settings(&window, sample_settings(), SettingsDraft::new());
     settings.open();
     // WorkspaceShell's six named slots and their minimum sizes.
-    let _dock = tools_frontend_slint::install_dock(
+    let _dock = jethac_forge_slint::install_dock(
         &window,
         vec![
             DockPanelSpec::new("library", "Library").min_size(Some(176.0), None),
@@ -106,7 +106,7 @@ fn main() {
         ],
         create_named_slot_layout(NamedSlotWidths::default()),
         None,
-        tools_frontend_slint::DockHooks::default(),
+        jethac_forge_slint::DockHooks::default(),
     );
     let jobs = Rc::new(RefCell::new(jobs));
     let weak = window.as_weak();
@@ -267,7 +267,7 @@ fn sample_settings() -> SettingsRegistration {
         ],
     );
     registration.store = Some(std::sync::Arc::new(
-        tools_frontend_slint::preferences::MemoryPreferenceStore::new(),
+        jethac_forge_slint::preferences::MemoryPreferenceStore::new(),
     ));
     registration
 }

@@ -14,7 +14,7 @@ use std::time::Duration;
 use slint::ComponentHandle;
 
 slint::include_modules!();
-tools_frontend_slint::thread_map!(AppWindow);
+jethac_forge_slint::thread_map!(AppWindow);
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);

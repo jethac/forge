@@ -1,6 +1,6 @@
 # Context menus
 
-Import `ContextMenu`, `ContextMenuItem`, and `ContextMenuProps` from `@jethac/tools-frontend-stack/ui` for a controlled, flat menu positioned at viewport coordinates. Install `ThemeProvider` at the app root so the body portal receives shared theme tokens.
+Import `ContextMenu`, `ContextMenuItem`, and `ContextMenuProps` from `@jethac/forge/ui` for a controlled, flat menu positioned at viewport coordinates. Install `ThemeProvider` at the app root so the body portal receives shared theme tokens.
 
 ```tsx
 const [position, setPosition] = useState<{ x: number; y: number } | null>(null);

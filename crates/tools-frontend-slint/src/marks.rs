@@ -179,7 +179,7 @@ impl Mark {
 /// where they are in scope.
 ///
 /// ```ignore
-/// window.set_scene_decorations(tools_frontend_slint::editor_marks!(&marks));
+/// window.set_scene_decorations(jethac_forge_slint::editor_marks!(&marks));
 /// ```
 #[macro_export]
 macro_rules! editor_marks {

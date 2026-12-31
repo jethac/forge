@@ -1,6 +1,6 @@
 import * as flatbuffers from 'flatbuffers';
-import { createCodec, normalizeLimits } from '@jethac/tools-frontend-stack/contracts';
-import type { DecodeBudget, DecodeLimits } from '@jethac/tools-frontend-stack/contracts';
+import { createCodec, normalizeLimits } from '@jethac/forge/contracts';
+import type { DecodeBudget, DecodeLimits } from '@jethac/forge/contracts';
 import { metadata } from './generated/metadata';
 import { ArtifactPayloadReference } from './generated/tools-frontend/artifacts/v1/artifact-payload-reference';
 
