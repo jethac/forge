@@ -15,6 +15,7 @@ import { Button, ButtonVariant, ControlSize, Select, SelectOption } from "contro
 import { SearchInput } from "palette.slint";
 import { MenuBar } from "menus.slint";
 import { ShellRuntime } from "runtime.slint";
+import { ShellGuide, GuideAnchor } from "guide.slint";
 
 export struct DockTab {
     id: string,
@@ -404,12 +405,16 @@ export component DockWorkspace inherits Rectangle {
                 alignment: start;
                 cross-axis-alignment: center;
                 min-height: 27px;
-                DockButton {
-                    text: ShellDock.selected-layout != "" ? "Layouts · " + ShellDock.selected-layout : "Layouts";
-                    accessible-expanded: ShellDock.layouts-open;
-                    clicked => { ShellDock.event("toggle-layouts", "", 0, 0); }
+                GuideAnchor {
+                    anchor-id: "dock-layouts";
+                    label: "Layouts";
+                    DockButton {
+                        text: ShellDock.selected-layout != "" ? "Layouts · " + ShellDock.selected-layout : "Layouts";
+                        accessible-expanded: ShellDock.layouts-open;
+                        clicked => { ShellDock.event("toggle-layouts", "", 0, 0); }
+                    }
                 }
-                if ShellDock.hint != "": HorizontalLayout {
+                if ShellDock.hint != "" && !ShellGuide.available: HorizontalLayout {
                     spacing: 4px;
                     cross-axis-alignment: center;
                     Label { text: ShellDock.hint; font-size: 10px; color: Theme.color.text-muted; }

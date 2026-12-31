@@ -16,6 +16,7 @@ import { ContextMenu } from "menus.slint";
 import { ShellDock } from "docking.slint";
 import { Badge, BadgeTone } from "badges.slint";
 import { NavBar, NavItem } from "navigation.slint";
+import { ShellGuide, GuideAnchor, GuidePracticeBanner, GuideBeaconsLayer, GuideChecklistCard, GuideHelpDrawer, GuideHubPanel, GuideSpotlightOverlay, FirstRunDialog } from "guide.slint";
 
 /// An icon button in the header toolbar (`headerTools`).
 export struct HeaderTool {
@@ -80,6 +81,30 @@ component CommandTrigger inherits Rectangle {
     if focus.focus-visible: FocusRing { target-width: root.width; target-height: root.height; }
 }
 
+/// The `?` contextual help trigger matching `IconButton` dimensions.
+component HelpTrigger inherits Rectangle {
+    callback clicked();
+    width: 28px;
+    height: 28px;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.color.surface-hover : transparent;
+    accessible-role: button;
+    accessible-label: "Help";
+    accessible-action-default => { self.clicked(); }
+    forward-focus: focus;
+    focus := ButtonFocus { activated => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Label {
+        text: "?";
+        font-size: 14px;
+        font-weight: 650;
+        color: Theme.color.text;
+        horizontal-alignment: center;
+        accessible-role: none;
+    }
+    if focus.focus-visible: FocusRing { target-width: root.width; target-height: root.height; }
+}
+
 /// `.atelier-header`: brand, optional document subtitle, optional top-level NavBar,
 /// menus, header tools, optional context badge, command search and the settings button.
 export component ShellHeader inherits Rectangle {
@@ -96,6 +121,8 @@ export component ShellHeader inherits Rectangle {
     in property <string> command-shortcut-hint: "Ctrl K";
     /// The settings button; shown once a settings screen is installed.
     in property <bool> show-settings: ShellSettings.available;
+    /// The `?` contextual help trigger; shown once the Guide Kit is enabled.
+    in property <bool> show-help: ShellGuide.available;
     callback header-tool-clicked(id: string);
     callback nav-selected(id: string);
     /// Opens a menu of the menu bar (parity scenarios and tests).
@@ -163,16 +190,31 @@ export component ShellHeader inherits Rectangle {
                 label: tool.label;
                 clicked => { root.header-tool-clicked(tool.id); }
             }
-            CommandTrigger {
-                shortcut-hint: root.command-shortcut-hint;
-                compact: root.narrow;
-                icon-only: root.minimal;
-                clicked => { ShellCommands.palette-open = true; }
+            GuideAnchor {
+                anchor-id: "command-palette";
+                label: "Search commands";
+                CommandTrigger {
+                    shortcut-hint: root.command-shortcut-hint;
+                    compact: root.narrow;
+                    icon-only: root.minimal;
+                    clicked => { ShellCommands.palette-open = true; }
+                }
             }
-            if root.show-settings: IconButton {
-                icon: Icons.settings;
+            if root.show-help: GuideAnchor {
+                anchor-id: "help-trigger";
+                label: "Help";
+                HelpTrigger {
+                    clicked => { ShellGuide.event("toggle-help", ShellGuide.active-panel-id); }
+                }
+            }
+            if root.show-settings: GuideAnchor {
+                anchor-id: "settings";
                 label: "Workspace settings";
-                clicked => { ShellSettings.request-open(); }
+                IconButton {
+                    icon: Icons.settings;
+                    label: "Workspace settings";
+                    clicked => { ShellSettings.request-open(); }
+                }
             }
         }
     }
@@ -260,6 +302,11 @@ export component WorkspaceShell inherits Window {
                 ShellDock.event("space-pressed", "", 0, 0);
                 return accept;
             }
+            if (event.text == "?" && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta
+                && ShellGuide.available && ShellRuntime.modal-depth == 0) {
+                ShellGuide.event("toggle-help", ShellGuide.active-panel-id);
+                return accept;
+            }
             if (event.text == Key.Escape) {
                 ShellDock.event("escape", "", 0, 0);
             }
@@ -287,6 +334,7 @@ export component WorkspaceShell inherits Window {
                 header-tool-clicked(id) => { root.header-tool-clicked(id); }
                 nav-selected(id) => { root.nav-selected(id); }
             }
+            GuidePracticeBanner { }
             Rectangle {
                 vertical-stretch: 1;
                 min-width: 0px;
@@ -304,6 +352,12 @@ export component WorkspaceShell inherits Window {
         }
     }
 
+    GuideBeaconsLayer { }
+    GuideChecklistCard { }
+    GuideHelpDrawer { }
+    GuideHubPanel { }
+    GuideSpotlightOverlay { }
+    FirstRunDialog { }
     CommandPalette { open <=> ShellCommands.palette-open; }
     SettingsScreen { }
     // `ShellWindow::show_context_menu` shows this one.

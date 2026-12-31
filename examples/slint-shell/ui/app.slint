@@ -3,10 +3,10 @@
 import {
     Theme, WorkspaceShell, DockWorkspace, DockSlot, Panel, Label, Paragraph, Button, ButtonVariant, ControlSize, ButtonGroup, GroupPosition,
     TextField, TextArea, Select, Checkbox, Switch, Toolbar, ToolbarButton, Icons, Modal, ModalMessage, ConfirmModal, AboutDialog,
-    DialogButtonKind, Viewport2D, Viewport3D, ShellCommands, ShellRuntime,
+    DialogButtonKind, Viewport2D, Viewport3D, ShellCommands, ShellRuntime, GuideAnchor,
 } from "@forge";
 // The globals and structs the Rust side drives.
-export { EditorMark, MarkStyle, Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame } from "@forge";
+export { EditorMark, MarkStyle, Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame, GuideEmptyKind, GuideStepKind, GuideCardSide, GuideShortcut, GuideRoleOption, GuideChecklistItem, GuideTourSummary, GuideTopicItem, GuideHelpTask, GuideBeaconView, GuideSpotlightView, ShellGuide } from "@forge";
 
 export component AppWindow inherits WorkspaceShell {
     preferred-width: 1280px;
@@ -27,99 +27,153 @@ export component AppWindow inherits WorkspaceShell {
     DockWorkspace {
         DockSlot {
             panel-id: "library";
-            VerticalLayout {
-                spacing: 10px;
-                alignment: start;
-                Label { text: "Controls"; font-weight: 650; }
-                HorizontalLayout {
-                    spacing: 8px;
+            GuideAnchor {
+                anchor-id: "panel-library";
+                label: "Library panel";
+                VerticalLayout {
+                    spacing: 10px;
                     alignment: start;
-                    Button { text: "Primary"; size: ControlSize.sm; clicked => { root.show-toast("success"); } }
-                    Button { text: "Secondary"; variant: ButtonVariant.secondary; size: ControlSize.sm; }
-                    Button { text: "Busy"; variant: ButtonVariant.outline; size: ControlSize.sm; loading: root.busy; clicked => { root.busy = !root.busy; } }
+                    Label { text: "Controls"; font-weight: 650; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        GuideAnchor {
+                            anchor-id: "btn-primary";
+                            label: "Primary button";
+                            Button { text: "Primary"; size: ControlSize.sm; clicked => { root.show-toast("success"); } }
+                        }
+                        Button { text: "Secondary"; variant: ButtonVariant.secondary; size: ControlSize.sm; }
+                        Button { text: "Busy"; variant: ButtonVariant.outline; size: ControlSize.sm; loading: root.busy; clicked => { root.busy = !root.busy; } }
+                    }
+                    ButtonGroup {
+                        label: "Alignment";
+                        Button { text: "Left"; variant: ButtonVariant.outline; size: ControlSize.sm; group-position: GroupPosition.first; }
+                        Button { text: "Centre"; variant: ButtonVariant.outline; size: ControlSize.sm; group-position: GroupPosition.middle; }
+                        Button { text: "Right"; variant: ButtonVariant.outline; size: ControlSize.sm; group-position: GroupPosition.last; }
+                    }
+                    GuideAnchor {
+                        anchor-id: "field-project-name";
+                        label: "Project name";
+                        TextField { label: "Project name"; text: "Atelier"; helper-text: "Shown in the title bar."; size: ControlSize.sm; }
+                    }
+                    Select {
+                        label: "Fabric";
+                        size: ControlSize.sm;
+                        value: "denim";
+                        options: [
+                            { value: "cotton", label: "Cotton", enabled: true },
+                            { value: "denim", label: "Denim", enabled: true },
+                            { value: "silk", label: "Silk", enabled: false },
+                        ];
+                    }
+                    Checkbox { label: "Show grid"; checked: true; size: ControlSize.sm; }
+                    Switch { label: "Snap to grid"; size: ControlSize.sm; }
+                    TextArea { label: "Notes"; rows: 2; text: "Line one\nLine two"; size: ControlSize.sm; }
                 }
-                ButtonGroup {
-                    label: "Alignment";
-                    Button { text: "Left"; variant: ButtonVariant.outline; size: ControlSize.sm; group-position: GroupPosition.first; }
-                    Button { text: "Centre"; variant: ButtonVariant.outline; size: ControlSize.sm; group-position: GroupPosition.middle; }
-                    Button { text: "Right"; variant: ButtonVariant.outline; size: ControlSize.sm; group-position: GroupPosition.last; }
-                }
-                TextField { label: "Project name"; text: "Atelier"; helper-text: "Shown in the title bar."; size: ControlSize.sm; }
-                Select {
-                    label: "Fabric";
-                    size: ControlSize.sm;
-                    value: "denim";
-                    options: [
-                        { value: "cotton", label: "Cotton", enabled: true },
-                        { value: "denim", label: "Denim", enabled: true },
-                        { value: "silk", label: "Silk", enabled: false },
-                    ];
-                }
-                Checkbox { label: "Show grid"; checked: true; size: ControlSize.sm; }
-                Switch { label: "Snap to grid"; size: ControlSize.sm; }
-                TextArea { label: "Notes"; rows: 2; text: "Line one\nLine two"; size: ControlSize.sm; }
             }
         }
         model-slot := DockSlot {
             panel-id: "view-3d";
-            Viewport3D {
-                viewport-id: "model";
-                pointer-moved(x, y) => { model-slot.note-pointer(x, y); }
+            GuideAnchor {
+                anchor-id: "panel-view-3d";
+                label: "3D viewport";
+                fill: true;
+                Viewport3D {
+                    viewport-id: "model";
+                    pointer-moved(x, y) => { model-slot.note-pointer(x, y); }
+                }
             }
         }
         plan-slot := DockSlot {
             panel-id: "view-2d";
-            Viewport2D {
-                viewport-id: "plan";
-                pointer-moved(x, y) => { plan-slot.note-pointer(x, y); }
+            GuideAnchor {
+                anchor-id: "panel-view-2d";
+                label: "2D viewport";
+                fill: true;
+                Viewport2D {
+                    viewport-id: "plan";
+                    pointer-moved(x, y) => { plan-slot.note-pointer(x, y); }
+                }
             }
         }
         DockSlot {
             panel-id: "objects";
             tools: [{ id: "fit", label: "Fit", enabled: true }];
-            VerticalLayout {
-                alignment: start;
-                spacing: 6px;
-                for name in ["Front panel", "Back panel", "Sleeve", "Collar"]: Label { text: name; }
+            GuideAnchor {
+                anchor-id: "panel-objects";
+                label: "Objects panel";
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 6px;
+                    for name in ["Front panel", "Back panel", "Sleeve", "Collar"]: Label { text: name; }
+                }
             }
         }
         DockSlot {
             panel-id: "inspector";
-            VerticalLayout {
-                alignment: start;
-                spacing: 8px;
-                Label { text: root.selection != "" ? root.selection : "Nothing selected"; font-weight: 650; }
-                TextField { label: "Seam allowance"; text: "10"; size: ControlSize.sm; }
-                Checkbox { label: "Mirror"; size: ControlSize.sm; }
+            GuideAnchor {
+                anchor-id: "panel-inspector";
+                label: "Inspector panel";
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    Label { text: root.selection != "" ? root.selection : "Nothing selected"; font-weight: 650; }
+                    GuideAnchor {
+                        anchor-id: "field-seam-allowance";
+                        label: "Seam allowance";
+                        TextField { label: "Seam allowance"; text: "10"; size: ControlSize.sm; }
+                    }
+                    Checkbox { label: "Mirror"; size: ControlSize.sm; }
+                }
             }
         }
         DockSlot {
             panel-id: "bottom";
-            VerticalLayout {
-                alignment: start;
-                spacing: 8px;
-                Label { text: "Try the dialogs, toasts and menus. Drag a panel tab out of the window to open it in a new one."; }
-                HorizontalLayout {
-                    spacing: 6px;
+            GuideAnchor {
+                anchor-id: "panel-bottom";
+                label: "Actions panel";
+                VerticalLayout {
                     alignment: start;
-                    Button { text: "Export…"; size: ControlSize.sm; clicked => { root.export-open = true; } }
-                    Button { text: "Delete…"; variant: ButtonVariant.danger; size: ControlSize.sm; clicked => { root.delete-open = true; } }
-                    Button { text: "Toast"; variant: ButtonVariant.secondary; size: ControlSize.sm; clicked => { root.show-toast("info"); } }
-                    Button { text: "Error toast"; variant: ButtonVariant.secondary; size: ControlSize.sm; clicked => { root.show-toast("error"); } }
-                    Button { text: "Command palette"; variant: ButtonVariant.secondary; size: ControlSize.sm; clicked => { ShellCommands.palette-open = true; } }
-                    Button { text: "Toggle theme"; variant: ButtonVariant.secondary; size: ControlSize.sm; clicked => { root.toggle-theme(); } }
-                    Button { text: "About"; variant: ButtonVariant.ghost; size: ControlSize.sm; clicked => { root.about-open = true; } }
-                }
-                context-area := Rectangle {
-                    height: 48px;
-                    border-width: 1px;
-                    border-color: Theme.color.border;
-                    border-radius: Theme.radius;
-                    Label { x: 10px; text: "Right-click here for a context menu"; color: Theme.color.text-muted; }
-                    TouchArea {
-                        pointer-event(event) => {
-                            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
-                                root.context-menu(context-area.absolute-position.x + self.mouse-x, context-area.absolute-position.y + self.mouse-y);
+                    spacing: 8px;
+                    Label { text: "Try the dialogs, toasts and menus. Drag a panel tab out of the window to open it in a new one."; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        GuideAnchor {
+                            anchor-id: "btn-export";
+                            label: "Export button";
+                            Button { text: "Export…"; size: ControlSize.sm; clicked => { root.export-open = true; } }
+                        }
+                        GuideAnchor {
+                            anchor-id: "btn-delete";
+                            label: "Delete button";
+                            Button { text: "Delete…"; variant: ButtonVariant.danger; size: ControlSize.sm; clicked => { root.delete-open = true; } }
+                        }
+                        Button { text: "Toast"; variant: ButtonVariant.secondary; size: ControlSize.sm; clicked => { root.show-toast("info"); } }
+                        Button { text: "Error toast"; variant: ButtonVariant.secondary; size: ControlSize.sm; clicked => { root.show-toast("error"); } }
+                        GuideAnchor {
+                            anchor-id: "btn-palette";
+                            label: "Command palette button";
+                            Button { text: "Command palette"; variant: ButtonVariant.secondary; size: ControlSize.sm; clicked => { ShellCommands.palette-open = true; } }
+                        }
+                        GuideAnchor {
+                            anchor-id: "btn-theme";
+                            label: "Toggle theme button";
+                            Button { text: "Toggle theme"; variant: ButtonVariant.secondary; size: ControlSize.sm; clicked => { root.toggle-theme(); } }
+                        }
+                        Button { text: "About"; variant: ButtonVariant.ghost; size: ControlSize.sm; clicked => { root.about-open = true; } }
+                    }
+                    context-area := Rectangle {
+                        height: 48px;
+                        border-width: 1px;
+                        border-color: Theme.color.border;
+                        border-radius: Theme.radius;
+                        Label { x: 10px; text: "Right-click here for a context menu"; color: Theme.color.text-muted; }
+                        TouchArea {
+                            pointer-event(event) => {
+                                if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
+                                    root.context-menu(context-area.absolute-position.x + self.mouse-x, context-area.absolute-position.y + self.mouse-y);
+                                }
                             }
                         }
                     }
