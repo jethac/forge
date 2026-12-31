@@ -699,6 +699,58 @@ impl GuideController {
                 state.publish();
                 true
             }
+            "first-run-start" => {
+                let tour_id = {
+                    let mut state = self.state.borrow_mut();
+                    state.first_run_open = false;
+                    state.progress.first_run_seen = true;
+                    let role_id = if !arg.is_empty() {
+                        Some(arg)
+                    } else {
+                        state.progress.active_role_id.as_deref()
+                    };
+                    let tour = role_id
+                        .and_then(|rid| state.manifest.role(rid))
+                        .and_then(|r| r.welcome_tour_id.clone())
+                        .or_else(|| state.manifest.tours.first().map(|t| t.id.clone()));
+                    state.persist();
+                    state.publish();
+                    tour
+                };
+                if let Some(tid) = tour_id {
+                    self.handle_event("start-tour", &tid)
+                } else {
+                    true
+                }
+            }
+            "open-topic" => {
+                let (anchor_id, tour_id, action_id, question) = {
+                    let state = self.state.borrow();
+                    let Some(topic) = state.manifest.topic(arg) else {
+                        return false;
+                    };
+                    (
+                        topic.anchor_id.clone(),
+                        topic.tour_id.clone(),
+                        topic.action_id.clone(),
+                        topic.question.resolve(&state.locale).to_owned(),
+                    )
+                };
+                if let Some(aid) = anchor_id {
+                    self.handle_event("show-me", &aid)
+                } else if let Some(tid) = tour_id {
+                    self.handle_event("start-tour", &tid)
+                } else if let Some(act) = action_id {
+                    self.run_action(&act);
+                    true
+                } else {
+                    let mut state = self.state.borrow_mut();
+                    state.hub_open = true;
+                    state.search_query = question;
+                    state.publish();
+                    true
+                }
+            }
             "select-role" => {
                 let layout_cb;
                 let selected_layout;

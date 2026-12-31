@@ -515,8 +515,8 @@ export component GuideBeaconsLayer inherits Rectangle {
     for beacon in ShellGuide.beacons: beacon-item := Rectangle {
         private property <bool> match: beacon.window-id == ShellGuide.window-id;
         private property <bool> popover-open: root.open-beacon-id == beacon.id;
-        private property <length> dot-x: clamp(beacon.x + max(0px, beacon.w - 10px), 12px, max(12px, root.width - 20px));
-        private property <length> dot-y: clamp(beacon.y + 4px, 12px, max(12px, root.height - 20px));
+        private property <length> dot-x: clamp(beacon.x + max(0px, beacon.w - 2px), 12px, max(12px, root.width - 20px));
+        private property <length> dot-y: clamp(beacon.y - 4px, 4px, max(4px, root.height - 20px));
         private property <length> pop-w: min(290px, max(200px, root.width - 24px));
 
         visible: self.match;
@@ -639,7 +639,7 @@ export component GuideBeaconsLayer inherits Rectangle {
                                 if (beacon.tour-id != "") {
                                     ShellGuide.event("start-tour", beacon.tour-id);
                                 } else if (beacon.action-id != "") {
-                                    ShellGuide.event("beacon-action", beacon.action-id);
+                                    ShellGuide.event("beacon-action", beacon.id);
                                 } else {
                                     ShellGuide.event("beacon-action", beacon.id);
                                 }
@@ -766,7 +766,7 @@ export component GuideChecklistCard inherits Rectangle {
                     label: "Close checklist";
                     clicked => {
                         ShellGuide.checklist-open = false;
-                        ShellGuide.event("checklist-close", "");
+                        ShellGuide.event("close-checklist", "");
                     }
                 }
             }
@@ -832,7 +832,7 @@ export component GuideChecklistCard inherits Rectangle {
                                 text: item.completed ? "Undo" : "Done";
                                 variant: ButtonVariant.ghost;
                                 size: ControlSize.xs;
-                                clicked => { ShellGuide.event("toggle-checklist", item.id); }
+                                clicked => { ShellGuide.event("complete-checklist", item.id); }
                             }
                         }
                     }
@@ -953,7 +953,7 @@ export component GuideHelpDrawer inherits Rectangle {
                                         text: "Show me";
                                         variant: ButtonVariant.ghost;
                                         size: ControlSize.xs;
-                                        clicked => { ShellGuide.event("show-anchor", task.anchor-id); }
+                                        clicked => { ShellGuide.event("show-me", task.anchor-id); }
                                     }
                                     if task.tour-id != "" || task.action-id != "": Button {
                                         text: task.tour-id != "" ? "Guide" : "Run";
@@ -1020,7 +1020,7 @@ export component GuideHelpDrawer inherits Rectangle {
                                         if tour.description != "": Label { text: tour.description; font-size: 11px; color: Theme.color.text-muted; overflow: elide; }
                                     }
                                     Badge {
-                                        text: tour.completed ? "Done" : tour.step-count + " steps";
+                                        text: tour.completed ? "Done" : (tour.step-count == 1 ? "1 step" : tour.step-count + " steps");
                                         tone: tour.completed ? BadgeTone.success : BadgeTone.neutral;
                                         compact: true;
                                     }
@@ -1230,7 +1230,7 @@ export component GuideHubPanel inherits Rectangle {
                                     label: "Search guide";
                                     placeholder: "Search by your words...";
                                     text <=> ShellGuide.search-query;
-                                    edited(text) => { ShellGuide.event("search", text); }
+                                    edited(text) => { ShellGuide.event("search-changed", text); }
                                 }
                                 if ShellGuide.search-query != "": IconButton {
                                     icon: Icons.close;
@@ -1238,7 +1238,7 @@ export component GuideHubPanel inherits Rectangle {
                                     label: "Clear search";
                                     clicked => {
                                         ShellGuide.search-query = "";
-                                        ShellGuide.event("search", "");
+                                        ShellGuide.event("search-changed", "");
                                     }
                                 }
                             }
@@ -1301,7 +1301,7 @@ export component GuideHubPanel inherits Rectangle {
                                                 Label { text: tour.title; font-size: 13px; font-weight: 650; overflow: elide; }
                                                 if tour.practice: Badge { text: "Practice"; tone: BadgeTone.warning; compact: true; }
                                                 if tour.completed: Badge { text: "Completed"; tone: BadgeTone.success; compact: true; }
-                                                Badge { text: tour.step-count + " steps"; tone: BadgeTone.neutral; compact: true; mono: true; }
+                                                Badge { text: tour.step-count == 1 ? "1 step" : tour.step-count + " steps"; tone: BadgeTone.neutral; compact: true; mono: true; }
                                             }
                                             if tour.description != "": Paragraph {
                                                 text: tour.description;
@@ -1349,7 +1349,7 @@ export component GuideHubPanel inherits Rectangle {
                                             size: ControlSize.xs;
                                             clicked => {
                                                 ShellGuide.hub-open = false;
-                                                ShellGuide.event("show-anchor", topic.anchor-id);
+                                                ShellGuide.event("show-me", topic.anchor-id);
                                             }
                                         }
                                         if topic.tour-id != "": Button {
@@ -1444,7 +1444,7 @@ export component GuideHubPanel inherits Rectangle {
                                             text: item.completed ? "Undo" : "Mark done";
                                             variant: ButtonVariant.outline;
                                             size: ControlSize.xs;
-                                            clicked => { ShellGuide.event("toggle-checklist", item.id); }
+                                            clicked => { ShellGuide.event("complete-checklist", item.id); }
                                         }
                                     }
                                 }
@@ -1500,14 +1500,14 @@ export component FirstRunDialog inherits Modal {
     ];
     close-requested => {
         ShellGuide.first-run-open = false;
-        ShellGuide.event("first-run-skip", "");
+        ShellGuide.event("dismiss-first-run", "");
     }
     footer-action(id) => {
         ShellGuide.first-run-open = false;
         if (id == "start") {
             ShellGuide.event("first-run-start", ShellGuide.active-role-id);
         } else {
-            ShellGuide.event("first-run-skip", "");
+            ShellGuide.event("dismiss-first-run", "");
         }
     }
 
@@ -1606,7 +1606,7 @@ export component HonestEmptyState inherits Rectangle {
                 clicked => {
                     root.help-clicked();
                     if (root.anchor-id != "") {
-                        ShellGuide.event("show-anchor", root.anchor-id);
+                        ShellGuide.event("show-me", root.anchor-id);
                     } else if (root.topic-id != "") {
                         ShellGuide.event("open-topic", root.topic-id);
                     }

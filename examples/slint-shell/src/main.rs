@@ -35,6 +35,7 @@ use jethac_forge_slint::viewport::render::{ExternalMesh, ExternalPath2D};
 use jethac_forge_slint::viewport::types::{
     MeshColor, MeshDescriptor, MeshIndices, MeshTransform, PathDescriptor, Point2D, Revision,
 };
+use jethac_forge_slint::guide::{GuideController, GuideManifest, PracticeHook};
 use jethac_forge_slint::windows::{
     HostedWindow, ShellHostedWindow, WindowFactory, WindowHost, WindowIdentity,
 };
@@ -42,6 +43,7 @@ use jethac_forge_slint::{Action, Commands, DockHooks, Menu, MenuItem, ShellWindo
 
 slint::include_modules!();
 jethac_forge_slint::shell_window!(AppWindow);
+jethac_forge_slint::guide_window!(AppWindow);
 
 const PANELS: [(&str, &str, bool); 6] = [
     ("library", "Library", false),
@@ -55,6 +57,7 @@ const PANELS: [(&str, &str, bool); 6] = [
 struct Options {
     dark: bool,
     screenshot: Option<String>,
+    guide_mode: Option<String>,
     bench: Option<u32>,
     monitors: bool,
 }
@@ -64,6 +67,7 @@ fn options() -> Options {
     let mut options = Options {
         dark: false,
         screenshot: None,
+        guide_mode: None,
         bench: None,
         monitors: false,
     };
@@ -71,12 +75,52 @@ fn options() -> Options {
         match arg.as_str() {
             "--dark" => options.dark = true,
             "--screenshot" => options.screenshot = args.next(),
+            "--guide-mode" => options.guide_mode = args.next(),
             "--monitors" => options.monitors = true,
             "--bench" => options.bench = args.next().and_then(|frames| frames.parse().ok()),
             other => eprintln!("ignoring unknown argument {other}"),
         }
     }
     options
+}
+
+struct ExamplePracticeHook {
+    app: std::rc::Weak<App>,
+    snapshot: RefCell<Option<(String, bool)>>,
+}
+
+impl PracticeHook for ExamplePracticeHook {
+    fn enter_sandbox(&self, _tour_id: &str) -> Result<(), String> {
+        if let Some(app) = self.app.upgrade()
+            && let Some(first) = app.windows.borrow().first()
+        {
+            *self.snapshot.borrow_mut() = Some((
+                first.hosted.window.get_selection().to_string(),
+                first.hosted.window.get_busy(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn exit_sandbox_discard(&self, _tour_id: &str) {
+        if let Some((selection, busy)) = self.snapshot.borrow_mut().take()
+            && let Some(app) = self.app.upgrade()
+        {
+            for open in app.windows.borrow().iter() {
+                open.hosted.window.set_selection(selection.as_str().into());
+                open.hosted.window.set_busy(busy);
+            }
+        }
+    }
+
+    fn is_action_blocked(&self, action_id: &str) -> bool {
+        matches!(action_id, "file.export" | "file.print" | "edit.delete")
+    }
+}
+
+fn load_guide_manifest() -> GuideManifest {
+    GuideManifest::from_json_str(include_str!("../guide-manifest.json"))
+        .expect("examples/slint-shell/guide-manifest.json must be valid")
 }
 
 fn panels() -> Vec<DockPanelSpec> {
@@ -397,6 +441,7 @@ struct OpenWindow {
 struct App {
     gpu: GpuContext,
     dark: Rc<Cell<bool>>,
+    guide: RefCell<Option<GuideController>>,
     windows: RefCell<Vec<OpenWindow>>,
 }
 
@@ -589,6 +634,32 @@ fn factory(app: Rc<App>) -> WindowFactory {
 
             let viewports = jethac_forge_slint::install_viewports(&window, app.gpu.clone());
             setup_viewports(&app.gpu, &viewports, &window.as_weak());
+            let guide = if let Some(existing) = app.guide.borrow().clone() {
+                jethac_forge_slint::attach_guide_window(&window, &identity.window_id, &existing);
+                existing
+            } else {
+                let store = Arc::new(JsonFilePreferenceStore::new(
+                    std::env::temp_dir().join("slint-shell-example"),
+                ));
+                let controller = jethac_forge_slint::install_guide(
+                    &window,
+                    &identity.window_id,
+                    load_guide_manifest(),
+                    Some(store),
+                );
+                controller.set_practice_hook(Rc::new(ExamplePracticeHook {
+                    app: Rc::downgrade(&app),
+                    snapshot: RefCell::default(),
+                }));
+                let action_catalogue = catalogue.clone();
+                controller.set_action_callback(move |action_id| {
+                    action_catalogue.invoke(action_id);
+                });
+                controller.handle_event("set-active-panel", "library");
+                *app.guide.borrow_mut() = Some(controller.clone());
+                controller
+            };
+            let _ = guide;
             let hosted = ShellHostedWindow::new(host, identity, window, dock);
             // Set through the hosted window so the Window menu stays current as panels move.
             hosted.set_commands(catalogue);
@@ -616,6 +687,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Rc::new(App {
         gpu,
         dark: Rc::new(Cell::new(dark)),
+        guide: RefCell::default(),
         windows: RefCell::default(),
     });
     let host = WindowHost::new(
@@ -636,6 +708,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     host.open_main()?;
 
+    if let Some(mode) = options.guide_mode.clone() {
+        let app = app.clone();
+        slint::Timer::single_shot(Duration::from_millis(600), move || {
+            if let Some(guide) = app.guide.borrow().clone() {
+                guide.set_window_size("main", 1280.0, 800.0);
+                guide.handle_event("dismiss-first-run", "");
+                match mode.as_str() {
+                    "spotlight" => { guide.handle_event("start-tour", "library-tour"); }
+                    "practice" => { guide.handle_event("start-practice", "inspector-tour"); }
+                    "help" => { guide.handle_event("open-help", "view-3d"); }
+                    "hub" => { guide.handle_event("open-hub", ""); }
+                    "welcome" => { guide.handle_event("open-first-run", ""); }
+                    "checklist" => { guide.handle_event("open-checklist", ""); }
+                    _ => {}
+                }
+            }
+        });
+    }
     if let Some(path) = options.screenshot.clone() {
         let app = app.clone();
         slint::Timer::single_shot(Duration::from_millis(1500), move || {

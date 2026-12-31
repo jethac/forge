@@ -1,0 +1,438 @@
+{
+  "schema_version": 1,
+  "app_id": "slint-shell-example",
+  "app_name": { "en": "Forge Slint Shell" },
+  "default_locale": "en",
+  "welcome": {
+    "title": { "en": "Welcome to Forge" },
+    "body": { "en": "Pick a focus to start with the right panels and checklist, or skip straight to the full workbench." },
+    "default_role_id": "designer"
+  },
+  "roles": [
+    {
+      "id": "designer",
+      "label": { "en": "Designer" },
+      "description": { "en": "Build geometry, inspect 2D/3D viewports, and configure seams." },
+      "layout_id": "default",
+      "primary_panels": ["library", "view-3d", "view-2d", "inspector"],
+      "welcome_tour_id": "library-tour"
+    },
+    {
+      "id": "reviewer",
+      "label": { "en": "Reviewer" },
+      "description": { "en": "Inspect objects, review 3D output, and run export checks." },
+      "layout_id": "default",
+      "primary_panels": ["objects", "view-3d", "inspector", "bottom"],
+      "welcome_tour_id": "bottom-tour"
+    }
+  ],
+  "global_shortcuts": [
+    { "keys": "Ctrl K", "description": { "en": "Open command palette" } },
+    { "keys": "?", "description": { "en": "Toggle contextual help for the active panel" } },
+    { "keys": "Ctrl ,", "description": { "en": "Open workspace settings" } },
+    { "keys": "Space", "description": { "en": "Tap to maximize focused viewport; hold for hotbox" } },
+    { "keys": "Esc", "description": { "en": "Close active overlay or cancel tour" } }
+  ],
+  "panels": [
+    {
+      "id": "library",
+      "title": { "en": "Library" },
+      "purpose": { "en": "Shared controls, project name, fabric selection, and grid toggles." },
+      "common_tasks": [
+        {
+          "label": { "en": "Try primary button" },
+          "tour_id": "library-tour",
+          "anchor_id": "btn-primary",
+          "terms": ["save", "primary", "toast", "controls"]
+        },
+        {
+          "label": { "en": "Open command palette" },
+          "anchor_id": "command-palette",
+          "terms": ["search", "commands", "ctrl k", "jump"]
+        }
+      ],
+      "shortcuts": [],
+      "tour_ids": ["library-tour"],
+      "empty_states": {}
+    },
+    {
+      "id": "view-3d",
+      "title": { "en": "3D View" },
+      "purpose": { "en": "Interactive wgpu 3D viewport with orbit camera, picking, and transform gizmos." },
+      "common_tasks": [
+        {
+          "label": { "en": "Tour the 3D viewport" },
+          "tour_id": "view-3d-tour",
+          "anchor_id": "panel-view-3d",
+          "terms": ["orbit", "3d", "camera", "gizmo", "mesh"]
+        }
+      ],
+      "shortcuts": [
+        { "keys": "Drag", "description": { "en": "Orbit camera or drag active gizmo handle" } },
+        { "keys": "Space", "description": { "en": "Maximize or restore the 3D viewport" } }
+      ],
+      "tour_ids": ["view-3d-tour"],
+      "empty_states": {}
+    },
+    {
+      "id": "view-2d",
+      "title": { "en": "2D Plan" },
+      "purpose": { "en": "Precision 2D drafting viewport sharing the same GPU device and selection." },
+      "common_tasks": [
+        {
+          "label": { "en": "Tour the 2D plan viewport" },
+          "tour_id": "view-2d-tour",
+          "anchor_id": "panel-view-2d",
+          "terms": ["2d", "plan", "drafting", "pattern", "dimension"]
+        }
+      ],
+      "shortcuts": [
+        { "keys": "Scroll", "description": { "en": "Zoom around cursor" } }
+      ],
+      "tour_ids": ["view-2d-tour"],
+      "empty_states": {}
+    },
+    {
+      "id": "objects",
+      "title": { "en": "Objects" },
+      "purpose": { "en": "Outliner listing pattern pieces and scene entities in the workspace." },
+      "common_tasks": [
+        {
+          "label": { "en": "Inspect workspace objects" },
+          "tour_id": "objects-tour",
+          "anchor_id": "panel-objects",
+          "terms": ["outliner", "list", "pieces", "front panel", "sleeve"]
+        }
+      ],
+      "shortcuts": [],
+      "tour_ids": ["objects-tour"],
+      "empty_states": {}
+    },
+    {
+      "id": "inspector",
+      "title": { "en": "Inspector" },
+      "purpose": { "en": "Edit seam allowance, mirroring, and properties of the currently selected object." },
+      "common_tasks": [
+        {
+          "label": { "en": "Practice editing seam allowance" },
+          "tour_id": "inspector-tour",
+          "anchor_id": "field-seam-allowance",
+          "terms": ["seam", "allowance", "mirror", "properties", "selected"]
+        }
+      ],
+      "shortcuts": [],
+      "tour_ids": ["inspector-tour"],
+      "empty_states": {}
+    },
+    {
+      "id": "bottom",
+      "title": { "en": "Activity" },
+      "purpose": { "en": "Quick actions for export, deletion, theme switching, palette, and context menus." },
+      "common_tasks": [
+        {
+          "label": { "en": "Export SVG" },
+          "action_id": "file.export",
+          "anchor_id": "btn-export",
+          "terms": ["export", "svg", "vector", "output"]
+        },
+        {
+          "label": { "en": "Switch light / dark theme" },
+          "action_id": "view.theme",
+          "anchor_id": "btn-theme",
+          "terms": ["dark mode", "light mode", "theme", "appearance"]
+        }
+      ],
+      "shortcuts": [
+        { "keys": "Ctrl Shift L", "description": { "en": "Toggle light / dark theme" } }
+      ],
+      "tour_ids": ["bottom-tour"],
+      "empty_states": {}
+    }
+  ],
+  "checklist": [
+    {
+      "id": "open-help",
+      "role_ids": ["designer", "reviewer"],
+      "kind": "learn",
+      "title": { "en": "Open contextual help" },
+      "summary": { "en": "Press ? or click the help icon in the header." },
+      "action_id": "file.new",
+      "tour_id": "library-tour",
+      "complete_on_event": "help_opened"
+    },
+    {
+      "id": "switch-theme",
+      "role_ids": ["designer", "reviewer"],
+      "kind": "try",
+      "title": { "en": "Toggle light or dark theme" },
+      "summary": { "en": "Run the theme action from the Activity panel or Ctrl Shift L." },
+      "action_id": "view.theme",
+      "complete_on_action": "view.theme"
+    },
+    {
+      "id": "inspect-3d",
+      "role_ids": ["designer", "reviewer"],
+      "kind": "check",
+      "title": { "en": "Check the 3D view" },
+      "summary": { "en": "Visit the 3D viewport to verify mesh shading and gizmo alignment." },
+      "panel_id": "view-3d",
+      "complete_on_panel": "view-3d"
+    },
+    {
+      "id": "run-export",
+      "role_ids": ["reviewer"],
+      "kind": "try",
+      "title": { "en": "Trigger an SVG export" },
+      "summary": { "en": "Use Export SVG from the menu or Activity panel." },
+      "action_id": "file.export",
+      "complete_on_action": "file.export"
+    }
+  ],
+  "tours": [
+    {
+      "id": "library-tour",
+      "role_ids": ["designer", "reviewer"],
+      "title": { "en": "Controls & Library" },
+      "description": { "en": "Learn where shared controls, project settings, and command search live." },
+      "practice_allowed": false,
+      "steps": [
+        {
+          "id": "lib-primary",
+          "kind": "info",
+          "anchor_id": "btn-primary",
+          "panel_id": "library",
+          "title": { "en": "Primary action" },
+          "body": { "en": "Triggers the main confirmation action and posts a status toast." },
+          "terms": ["save", "primary", "toast"],
+          "skip_if_unmounted": true
+        },
+        {
+          "id": "lib-name",
+          "kind": "info",
+          "anchor_id": "field-project-name",
+          "panel_id": "library",
+          "title": { "en": "Project name" },
+          "body": { "en": "Rename the workspace here. Changes update live." },
+          "terms": ["title", "rename", "project"],
+          "skip_if_unmounted": true
+        },
+        {
+          "id": "lib-palette",
+          "kind": "action",
+          "anchor_id": "command-palette",
+          "panel_id": "library",
+          "title": { "en": "Find anything fast" },
+          "body": { "en": "Press Ctrl K or toggle the theme action to continue." },
+          "terms": ["palette", "search", "shortcut", "ctrl k"],
+          "action_prompt": { "en": "Run Toggle theme (Ctrl Shift L) or click Next." },
+          "advance_on_action": "view.theme",
+          "skip_if_unmounted": true
+        }
+      ]
+    },
+    {
+      "id": "view-3d-tour",
+      "role_ids": ["designer", "reviewer"],
+      "title": { "en": "3D Viewport" },
+      "description": { "en": "Inspect the wgpu 3D scene and verify shading before export." },
+      "practice_allowed": false,
+      "steps": [
+        {
+          "id": "v3d-surface",
+          "kind": "info",
+          "anchor_id": "panel-view-3d",
+          "panel_id": "view-3d",
+          "title": { "en": "Shared wgpu 3D viewport" },
+          "body": { "en": "Meshes and external GPU buffers draw directly with zero CPU copy." },
+          "terms": ["3d", "gpu", "wgpu", "viewport"],
+          "skip_if_unmounted": true
+        },
+        {
+          "id": "v3d-check",
+          "kind": "check",
+          "anchor_id": "panel-view-3d",
+          "panel_id": "view-3d",
+          "title": { "en": "Check gizmo & normals" },
+          "body": { "en": "Confirm the cube and sphere show smooth shading before exporting." },
+          "check_prompt": { "en": "Look for inverted faces or clipped camera bounds before continuing." },
+          "terms": ["normals", "clipping", "check", "verify"],
+          "skip_if_unmounted": true
+        }
+      ]
+    },
+    {
+      "id": "view-2d-tour",
+      "role_ids": ["designer"],
+      "title": { "en": "2D Plan Viewport" },
+      "description": { "en": "Review 2D drafting paths synchronized with the 3D scene." },
+      "practice_allowed": false,
+      "steps": [
+        {
+          "id": "v2d-surface",
+          "kind": "info",
+          "anchor_id": "panel-view-2d",
+          "panel_id": "view-2d",
+          "title": { "en": "2D plan view" },
+          "body": { "en": "Click any piece to select it in both 2D and 3D simultaneously." },
+          "terms": ["2d", "plan", "drafting", "pick"],
+          "skip_if_unmounted": true
+        }
+      ]
+    },
+    {
+      "id": "objects-tour",
+      "role_ids": ["designer", "reviewer"],
+      "title": { "en": "Objects Outliner" },
+      "description": { "en": "Browse pattern pieces and scene hierarchy." },
+      "practice_allowed": false,
+      "steps": [
+        {
+          "id": "obj-panel",
+          "kind": "info",
+          "anchor_id": "panel-objects",
+          "panel_id": "objects",
+          "title": { "en": "Scene & pattern pieces" },
+          "body": { "en": "Each row corresponds to a piece shared across docked panels and native windows." },
+          "terms": ["objects", "hierarchy", "outliner"],
+          "skip_if_unmounted": true
+        }
+      ]
+    },
+    {
+      "id": "inspector-tour",
+      "role_ids": ["designer"],
+      "title": { "en": "Inspector (Practice Mode)" },
+      "description": { "en": "Safely test seam allowance edits in a discardable sandbox." },
+      "practice_allowed": true,
+      "steps": [
+        {
+          "id": "insp-seam",
+          "kind": "info",
+          "anchor_id": "field-seam-allowance",
+          "panel_id": "inspector",
+          "title": { "en": "Seam allowance" },
+          "body": { "en": "In practice mode, edits here are restored automatically when you exit." },
+          "terms": ["seam", "allowance", "practice", "sandbox"],
+          "skip_if_unmounted": true
+        },
+        {
+          "id": "insp-check",
+          "kind": "check",
+          "anchor_id": "panel-inspector",
+          "panel_id": "inspector",
+          "title": { "en": "Verify selection before editing" },
+          "body": { "en": "Always confirm the header matches the piece you intend to modify." },
+          "check_prompt": { "en": "Check that the active object name is visible and non-empty." },
+          "terms": ["check", "selection", "safe"],
+          "skip_if_unmounted": true
+        }
+      ]
+    },
+    {
+      "id": "bottom-tour",
+      "role_ids": ["reviewer", "designer"],
+      "title": { "en": "Activity & Export" },
+      "description": { "en": "Export deliverables, trigger toasts, and switch themes." },
+      "practice_allowed": false,
+      "steps": [
+        {
+          "id": "bot-export",
+          "kind": "action",
+          "anchor_id": "btn-export",
+          "panel_id": "bottom",
+          "title": { "en": "Export SVG" },
+          "body": { "en": "Opens the export confirmation dialog without blocking other windows." },
+          "action_prompt": { "en": "Click Export… or run file.export." },
+          "advance_on_action": "file.export",
+          "terms": ["export", "svg", "download", "save"],
+          "skip_if_unmounted": true
+        },
+        {
+          "id": "bot-theme",
+          "kind": "info",
+          "anchor_id": "btn-theme",
+          "panel_id": "bottom",
+          "title": { "en": "Switch theme" },
+          "body": { "en": "All shell surfaces and guide overlays swap semantic tokens instantly." },
+          "terms": ["theme", "dark", "light"],
+          "skip_if_unmounted": true
+        }
+      ]
+    }
+  ],
+  "topics": [
+    {
+      "id": "where-did-dock-hints-go",
+      "question": { "en": "Where did the docking hint bar go? How do I pop out a panel?" },
+      "answer": { "en": "Drag any panel tab outside the window, or open Window → Move to new window. Hints now live behind the Layouts beacon and this guide instead of permanent chrome." },
+      "terms": ["dock", "drag", "detach", "float", "window", "second monitor", "panel gone", "hint"],
+      "anchor_id": "dock-layouts",
+      "panel_ids": ["library", "bottom"],
+      "role_ids": ["designer", "reviewer"]
+    },
+    {
+      "id": "export-empty-or-missing",
+      "question": { "en": "Why is my export missing or empty?" },
+      "answer": { "en": "Confirm at least one piece is visible in Objects and check the 3D view normals before running Export SVG." },
+      "terms": ["export empty", "blank svg", "nothing exported", "missing file"],
+      "tour_id": "bottom-tour",
+      "anchor_id": "btn-export",
+      "action_id": "file.export",
+      "panel_ids": ["bottom", "objects", "view-3d"],
+      "role_ids": ["designer", "reviewer"]
+    },
+    {
+      "id": "how-to-switch-theme",
+      "question": { "en": "How do I turn on dark mode?" },
+      "answer": { "en": "Press Ctrl Shift L, click Toggle theme in Activity, or open Settings (Ctrl ,)." },
+      "terms": ["dark mode", "light mode", "colors", "contrast", "theme"],
+      "anchor_id": "btn-theme",
+      "action_id": "view.theme",
+      "panel_ids": ["bottom"],
+      "role_ids": ["designer", "reviewer"]
+    }
+  ],
+  "beacons": [
+    {
+      "id": "docking-layouts-beacon",
+      "anchor_id": "dock-layouts",
+      "title": { "en": "Dock & save layouts" },
+      "body": { "en": "Drag any panel tab outside this window to detach it into a native OS window, or save a named layout here. Tap Space on a viewport to maximize it." },
+      "action_label": { "en": "Where did hints go?" },
+      "tour_id": "library-tour",
+      "show_when_event_missing": "layout_opened",
+      "show_on_first_run": true,
+      "role_ids": ["designer", "reviewer"]
+    }
+  ],
+  "empty_states": {
+    "not_configured": {
+      "title": { "en": "Workspace not configured" },
+      "description": { "en": "Connect a project or choose a focus role in Settings to populate this panel." },
+      "primary_label": { "en": "Open Settings" },
+      "primary_action_id": "workspace.settings",
+      "guide_topic_id": "where-did-dock-hints-go"
+    },
+    "no_data_yet": {
+      "title": { "en": "Nothing here yet" },
+      "description": { "en": "Create a new project or import starter pieces to see them listed here." },
+      "primary_label": { "en": "New project" },
+      "primary_action_id": "file.new",
+      "guide_topic_id": "export-empty-or-missing"
+    },
+    "filtered_empty": {
+      "title": { "en": "No matching items" },
+      "description": { "en": "Your current search or filter hid everything. Clear it to show all items." },
+      "primary_label": { "en": "Show everything" },
+      "primary_action_id": "file.open",
+      "guide_topic_id": "how-to-switch-theme"
+    },
+    "permission_limited": {
+      "title": { "en": "Read-only access" },
+      "description": { "en": "You can inspect this panel, but editing requires owner permission on the active session." },
+      "primary_label": { "en": "Switch theme" },
+      "primary_action_id": "view.theme",
+      "guide_topic_id": "where-did-dock-hints-go"
+    }
+  }
+}

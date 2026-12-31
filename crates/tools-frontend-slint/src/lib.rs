@@ -966,6 +966,289 @@ macro_rules! shell_window {
     };
 }
 
+/// Guide Kit operations on a generated window whose root `.slint` file
+/// re-exports `@forge` (`export * from "@forge";`). Implement it with
+/// [`guide_window!`].
+pub trait GuideWindow: slint::ComponentHandle + 'static {
+    /// Marks `ShellGuide` as available and assigns this window's ID.
+    fn configure_guide(&self, window_id: &str);
+    /// Publishes a [`guide::GuideView`] snapshot into `ShellGuide`.
+    fn publish_guide(&self, view: &guide::GuideView);
+    /// Subscribes to `ShellGuide.event(kind, arg)`.
+    fn on_guide_event(&self, handler: Box<dyn Fn(&str, &str)>);
+    /// Subscribes to `ShellGuide.anchor-reported(...)`.
+    fn on_anchor_reported(&self, handler: Box<dyn Fn(guide::AnchorRect)>);
+    /// Subscribes to `ShellGuide.anchor-unmounted(anchor-id, window-id)`.
+    fn on_anchor_unmounted(&self, handler: Box<dyn Fn(&str, &str)>);
+}
+
+struct WindowGuideSink<W: GuideWindow> {
+    window: slint::Weak<W>,
+}
+
+impl<W: GuideWindow> guide::GuideSink for WindowGuideSink<W> {
+    fn publish(&self, view: &guide::GuideView) {
+        if let Some(window) = self.window.upgrade() {
+            window.publish_guide(view);
+        }
+    }
+}
+
+/// Connects a [`guide::GuideController`] to a window implementing [`GuideWindow`].
+pub fn install_guide<W: GuideWindow>(
+    window: &W,
+    window_id: &str,
+    manifest: guide::GuideManifest,
+    store: Option<std::sync::Arc<dyn preferences::PreferenceStore>>,
+) -> guide::GuideController {
+    let sink = WindowGuideSink {
+        window: window.as_weak(),
+    };
+    let controller = match store {
+        Some(store) => guide::GuideController::with_store(manifest, store, sink),
+        None => guide::GuideController::new(manifest, sink),
+    };
+    controller.set_default_window_id(window_id);
+    attach_guide_window(window, window_id, &controller);
+    controller
+}
+
+/// Attaches an additional native window (multi-window apps) to a shared [`guide::GuideController`].
+pub fn attach_guide_window<W: GuideWindow>(
+    window: &W,
+    window_id: &str,
+    controller: &guide::GuideController,
+) {
+    window.configure_guide(window_id);
+    let ev = controller.clone();
+    window.on_guide_event(Box::new(move |kind, arg| {
+        ev.handle_event(kind, arg);
+    }));
+    let rep = controller.clone();
+    window.on_anchor_reported(Box::new(move |rect| {
+        rep.report_anchor(rect);
+    }));
+    let unm = controller.clone();
+    window.on_anchor_unmounted(Box::new(move |anchor_id, wid| {
+        unm.unmount_anchor(wid, anchor_id);
+    }));
+    window.publish_guide(&controller.view());
+}
+
+/// Implements [`GuideWindow`] for a generated window type whose root `.slint`
+/// re-exports `@forge` (`export * from "@forge";`).
+#[macro_export]
+macro_rules! guide_window {
+    ($window:ty) => {
+        impl $crate::GuideWindow for $window {
+            fn configure_guide(&self, window_id: &str) {
+                use $crate::slint::ComponentHandle as _;
+                let global = self.global::<ShellGuide>();
+                global.set_window_id(window_id.into());
+                global.set_available(true);
+            }
+
+            fn publish_guide(&self, view: &$crate::guide::GuideView) {
+                use $crate::slint::{ComponentHandle as _, ModelRc, VecModel};
+                let global = self.global::<ShellGuide>();
+                global.set_locale(view.locale.as_str().into());
+                global.set_active_panel_id(view.active_panel_id.as_str().into());
+                global.set_active_role_id(view.active_role_id.as_str().into());
+                global.set_practice_active(view.practice_active);
+                global.set_practice_banner(view.practice_banner.as_str().into());
+                global.set_show_everything(view.show_everything);
+                global.set_first_run_open(view.first_run_open);
+                global.set_help_open(view.help_open);
+                global.set_hub_open(view.hub_open);
+                global.set_checklist_open(view.checklist_open);
+                global.set_welcome_title(view.welcome_title.as_str().into());
+                global.set_welcome_body(view.welcome_body.as_str().into());
+                global.set_help_title(view.help_title.as_str().into());
+                global.set_help_purpose(view.help_purpose.as_str().into());
+                global.set_search_query(view.search_query.as_str().into());
+                global.set_checklist_done(view.checklist_done as i32);
+                global.set_checklist_total(view.checklist_total as i32);
+
+                let roles: Vec<GuideRoleOption> = view
+                    .roles
+                    .iter()
+                    .map(|r| GuideRoleOption {
+                        id: r.id.as_str().into(),
+                        label: r.label.as_str().into(),
+                        description: r.description.as_str().into(),
+                        layout_id: r.layout_id.as_str().into(),
+                    })
+                    .collect();
+                global.set_roles(ModelRc::new(VecModel::from(roles)));
+
+                let help_tasks: Vec<GuideHelpTask> = view
+                    .help_tasks
+                    .iter()
+                    .map(|t| GuideHelpTask {
+                        label: t.label.as_str().into(),
+                        action_id: t.action_id.as_str().into(),
+                        tour_id: t.tour_id.as_str().into(),
+                        anchor_id: t.anchor_id.as_str().into(),
+                    })
+                    .collect();
+                global.set_help_tasks(ModelRc::new(VecModel::from(help_tasks)));
+
+                let map_shortcut = |s: &$crate::guide::GuideShortcutView| GuideShortcut {
+                    keys: s.keys.as_str().into(),
+                    description: s.description.as_str().into(),
+                };
+                global.set_panel_shortcuts(ModelRc::new(VecModel::from(
+                    view.panel_shortcuts.iter().map(map_shortcut).collect::<Vec<_>>(),
+                )));
+                global.set_global_shortcuts(ModelRc::new(VecModel::from(
+                    view.global_shortcuts.iter().map(map_shortcut).collect::<Vec<_>>(),
+                )));
+
+                let map_tour = |t: &$crate::guide::GuideTourSummary| GuideTourSummary {
+                    id: t.id.as_str().into(),
+                    title: t.title.as_str().into(),
+                    description: t.description.as_str().into(),
+                    step_count: t.step_count as i32,
+                    completed: t.completed,
+                    practice: t.practice,
+                };
+                global.set_help_tours(ModelRc::new(VecModel::from(
+                    view.help_tours.iter().map(map_tour).collect::<Vec<_>>(),
+                )));
+                global.set_tours(ModelRc::new(VecModel::from(
+                    view.tours.iter().map(map_tour).collect::<Vec<_>>(),
+                )));
+
+                let checklist: Vec<GuideChecklistItem> = view
+                    .checklist
+                    .iter()
+                    .map(|c| GuideChecklistItem {
+                        id: c.id.as_str().into(),
+                        title: c.title.as_str().into(),
+                        summary: c.summary.as_str().into(),
+                        completed: c.completed,
+                        tour_id: c.tour_id.as_str().into(),
+                        action_id: c.action_id.as_str().into(),
+                        kind: c.kind.as_str().into(),
+                    })
+                    .collect();
+                global.set_checklist(ModelRc::new(VecModel::from(checklist)));
+
+                let topics: Vec<GuideTopicItem> = view
+                    .topics
+                    .iter()
+                    .map(|t| GuideTopicItem {
+                        id: t.id.as_str().into(),
+                        question: t.question.as_str().into(),
+                        answer: t.answer.as_str().into(),
+                        tour_id: t.tour_id.as_str().into(),
+                        anchor_id: t.anchor_id.as_str().into(),
+                        action_id: t.action_id.as_str().into(),
+                        terms: t.terms.as_str().into(),
+                    })
+                    .collect();
+                global.set_topics(ModelRc::new(VecModel::from(topics)));
+
+                let beacons: Vec<GuideBeaconView> = view
+                    .beacons
+                    .iter()
+                    .map(|b| GuideBeaconView {
+                        id: b.id.as_str().into(),
+                        anchor_id: b.anchor_id.as_str().into(),
+                        window_id: b.window_id.as_str().into(),
+                        title: b.title.as_str().into(),
+                        body: b.body.as_str().into(),
+                        action_label: b.action_label.as_str().into(),
+                        action_id: b.action_id.as_str().into(),
+                        tour_id: b.tour_id.as_str().into(),
+                        x: b.x,
+                        y: b.y,
+                        w: b.w,
+                        h: b.h,
+                    })
+                    .collect();
+                global.set_beacons(ModelRc::new(VecModel::from(beacons)));
+
+                let sp = &view.spotlight;
+                global.set_spotlight(GuideSpotlightView {
+                    active: sp.active,
+                    window_id: sp.window_id.as_str().into(),
+                    tour_id: sp.tour_id.as_str().into(),
+                    tour_title: sp.tour_title.as_str().into(),
+                    step_id: sp.step_id.as_str().into(),
+                    step_index: sp.step_index as i32,
+                    step_count: sp.step_count as i32,
+                    kind: match sp.kind {
+                        $crate::guide::StepKind::Info => GuideStepKind::Info,
+                        $crate::guide::StepKind::Action => GuideStepKind::Action,
+                        $crate::guide::StepKind::Check => GuideStepKind::Check,
+                    },
+                    title: sp.title.as_str().into(),
+                    body: sp.body.as_str().into(),
+                    prompt: sp.prompt.as_str().into(),
+                    check_prompt: sp.check_prompt.as_str().into(),
+                    practice_active: sp.practice_active,
+                    can_back: sp.can_back,
+                    can_next: sp.can_next,
+                    target_visible: sp.target_visible,
+                    target_x: sp.target_x,
+                    target_y: sp.target_y,
+                    target_w: sp.target_w,
+                    target_h: sp.target_h,
+                    card_x: sp.card_x,
+                    card_y: sp.card_y,
+                    card_w: sp.card_w,
+                    card_h: sp.card_h,
+                    card_side: match sp.card_side {
+                        $crate::guide::CardSide::Right => GuideCardSide::Right,
+                        $crate::guide::CardSide::Left => GuideCardSide::Left,
+                        $crate::guide::CardSide::Bottom => GuideCardSide::Bottom,
+                        $crate::guide::CardSide::Top => GuideCardSide::Top,
+                        $crate::guide::CardSide::Center => GuideCardSide::Center,
+                    },
+                });
+            }
+
+            fn on_guide_event(&self, handler: ::std::boxed::Box<dyn Fn(&str, &str)>) {
+                use $crate::slint::ComponentHandle as _;
+                let global = self.global::<ShellGuide>();
+                global.on_event(move |kind, arg| handler(&kind, &arg));
+            }
+
+            fn on_anchor_reported(
+                &self,
+                handler: ::std::boxed::Box<dyn Fn($crate::guide::AnchorRect)>,
+            ) {
+                use $crate::slint::ComponentHandle as _;
+                let global = self.global::<ShellGuide>();
+                global.on_anchor_reported(
+                    move |anchor_id, window_id, x, y, w, h, visible, named, label| {
+                        handler($crate::guide::AnchorRect {
+                            anchor_id: anchor_id.into(),
+                            window_id: window_id.into(),
+                            x,
+                            y,
+                            width: w,
+                            height: h,
+                            visible,
+                            named,
+                            label: label.into(),
+                        });
+                    },
+                );
+            }
+
+            fn on_anchor_unmounted(&self, handler: ::std::boxed::Box<dyn Fn(&str, &str)>) {
+                use $crate::slint::ComponentHandle as _;
+                let global = self.global::<ShellGuide>();
+                global.on_anchor_unmounted(move |anchor_id, window_id| {
+                    handler(&anchor_id, &window_id);
+                });
+            }
+        }
+    };
+}
+
 #[cfg(test)]
 mod generated {
     slint::include_modules!();

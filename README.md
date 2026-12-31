@@ -93,8 +93,8 @@ flowchart LR
   Manifest --> Gate["check_coverage + run_tour_headless"]
 ```
 
-> [!NOTE]
-> The pure-Rust engine (`GuideController`, `GuideSink`, `PracticeHook`) and the Slint side (`ShellGuide`) are merged. The generated-window bridge that connects them is being finished with the demo; until it lands, forward `ShellGuide.event(kind, arg)` to `GuideController::handle_event` and `anchor-reported` / `anchor-unmounted` to `report_anchor` / `unmount_anchor`, and publish views from a `GuideSink`.
+> [!TIP]
+> Wire the Guide Kit into any generated window with `jethac_forge_slint::guide_window!(AppWindow);`, then call `jethac_forge_slint::install_guide(&window, "main", manifest, store)` (and `attach_guide_window` for secondary native windows). See [`examples/slint-shell`](examples/slint-shell/src/main.rs) and [`examples/slint-shell/guide-manifest.json`](examples/slint-shell/guide-manifest.json) for a full working example.
 
 ## Quickstart
 
