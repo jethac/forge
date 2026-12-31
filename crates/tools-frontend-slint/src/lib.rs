@@ -24,6 +24,7 @@ pub mod commands;
 pub mod docking;
 pub mod find;
 pub mod gpu;
+pub mod guide;
 pub mod marks;
 pub mod preferences;
 pub mod runtime;
