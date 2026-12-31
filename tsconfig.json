@@ -26,6 +26,7 @@
   "include": [
     "packages/*/src",
     "tests",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "playwright.config.ts"
   ]
 }

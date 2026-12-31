@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-fixture/
 target/
 src-tauri/gen/
 *.log

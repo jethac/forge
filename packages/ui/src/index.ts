@@ -32,3 +32,5 @@ export { loadLayoutLibrary, saveLayoutLibrary } from "./docking/persistence";
 export type { DockingRegistration, DockLayoutLibrary, DockPanelActivationRequest, DockWindowHost } from "./docking/persistence";
 export { rootTokenCssText, semanticTokens, tokenCssText } from "./tokens";
 export type { ThemeName } from "./tokens";
+export { createFixtureSession, defineFixtures, readFixtureRequest } from "./fixture";
+export type { FixtureEnvironment, FixtureRegistry, FixtureRequest, FixtureSession, FixtureSettleOptions, FixtureState, FixtureStep, FixtureStepContext } from "./fixture";

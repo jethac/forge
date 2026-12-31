@@ -3,6 +3,7 @@ dist/
 target/
 .tools/
 test-results/
+captures/
 playwright-report/
 *.log
 __pycache__/

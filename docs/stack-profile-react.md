@@ -9,11 +9,14 @@ the app's fixture and capture commands exist. The Slint side has its own profile
 Derived from `github.com/jethac/forge` at commit `5b685c38ce1d761b8d6339ce84906b6e3d58c927`
 (2026-12-31). Every name, path, flag and pin below was copied from that commit. **No command was
 run while writing this** (the clone was read-only), so each command is copied, not executed: run it
-before the profile is trusted. Items marked **unverified** could not be confirmed from the repo.
+before the profile is trusted. Sections 3, 4 and 5 are the exception: they were rewritten later on
+2026-12-31, when fixture mode, capture and the browser suite were added, and their commands were run
+on Linux unless marked otherwise. Items marked **unverified** could not be confirmed from the repo.
 Paths are relative to the repo root.
 
-**The React side has no fixture mode and no app-level capture, and its guide comes from a
-separate package, `@jethac/onboarding`** (section 7). Plan to build the first two, and to wire the third into the shell.
+**Fixture mode and app-level capture are provided** (sections 3 and 4); the app supplies its states.
+**The guide comes from a separate package, `@jethac/onboarding`** (section 7): plan to wire it into
+the shell.
 
 ## Stack
 
@@ -25,7 +28,7 @@ separate package, `@jethac/onboarding`** (section 7). Plan to build the first tw
 | Runtime dependencies | `lucide-react 1.41.0`, `three 0.185.1`, `flatbuffers 25.9.23` (all external to the bundle) |
 | Language and build | TypeScript `7.0.2` (`target` ES2022, `moduleResolution: Bundler`, `jsx: react-jsx`, `strict`), Vite `8.2.2`, `@vitejs/plugin-react 6.1.1` |
 | Node | `engines.node >= 24.15.0` (CI uses 24.15.0). Node runs build tooling only |
-| Tests | Vitest `5.0.0`, jsdom `30.0.1`, `@testing-library/react 16.3.3`, `@testing-library/user-event 14.6.7`, `@testing-library/jest-dom 7.0.1` |
+| Tests | Vitest `5.0.0`, jsdom `30.0.1`, `@testing-library/react 16.3.3`, `@testing-library/user-event 14.6.7`, `@testing-library/jest-dom 7.0.1`; in a real browser `@playwright/test 1.63.0` |
 | Desktop host | Tauri 2: `@tauri-apps/api 2.11.1`, `@tauri-apps/cli 2.11.4`, crates `tauri 2.11.0`, `tauri-build 2.6.0`, plus `jethac-forge-host-tauri` (dir `crates/tools-frontend-host-tauri`) |
 | Targets | Browser (Vite dev server) and Tauri desktop webview. CI runs Linux (ubuntu-24.04) only |
 | Source layout | `packages/ui/src`, `packages/viewports/src`, `packages/host/src`, `packages/client/src`. The `@tools-frontend/*` names in `packages/*/package.json` are private workspaces; never import them |
@@ -35,8 +38,8 @@ Pin one reviewed 40-character commit in both ecosystems and commit both lockfile
 build, then `tsc -p tsconfig.build.json`) on install, so the installing machine needs Node >= 24.15.
 
 Reference app: `examples/workbench` (shell, docking, menus, palette, settings, toasts, window
-host; its six panels are placeholders). There is no React app in the repo with real content,
-lists or a mounted viewport.
+host). Its six panels show one small synthetic project: a filtered parts list, `Viewport3D`,
+`Viewport2D`, a scene outline, an inspector and an activity log.
 
 ## Starting a new app
 
@@ -148,6 +151,7 @@ From `@jethac/forge/ui` unless noted. Anything not listed is a custom widget.
 | | Helpers (`/viewports`) | `triangulatePath`, `MeshScene`, `validateMesh`, `fitBounds2D`, `pathBounds`, `pickPath`, `zoomAt`, `validateCamera2D`, `validatePaths` |
 | Windows | `createTauriWindowHost`, `createBrowserWindowHost` (`/host`) | `WindowHostSession`: `identity`, `ownedPanelIds`, `detachPanel`, `acceptPanels`, `returnToMain`, `endSession`, `dispose` |
 | Transport | `createHttpBinaryTransport`, `OperationJournal` (`/client`) | Bounded binary HTTP; pending-operation journal |
+| Fixtures | `defineFixtures`, `createFixtureSession`, `readFixtureRequest` | Launch into a named synthetic state from the URL (section 3) |
 | Icons | `lucide-react` | Direct dependency; no Forge icon wrapper |
 
 **Not provided - app builds it:** lists, tables, trees and any virtualised list; app-level tabs
@@ -185,47 +189,121 @@ switcher. The Slint library has most of these (`KeyList`, `EmptyState`, `Banner`
 
 ## 3. Fixture mode
 
-**Not provided - app builds it.** No fixture flag, route or state registry in the library or in
-`examples/workbench`. What exists to build on:
+`?fixture=1&state=<name>&theme=<light|dark>` launches an app into a named synthetic state. The
+library reads the URL and signals when the page has settled; the app registers its states. Without
+`state` the registry's `defaultState` opens (else the first one); without `theme`, light. An unknown
+state or theme is an error, not a fallback.
 
-- `createMemoryPreferenceAdapter()` gives a fresh launch (no saved layouts, settings or dismissed
-  hints); the browser adapter writes `localStorage` key `tools-frontend:settings:<appId>:v<version>`.
-- `tests/parity/react/main.tsx` is the pattern to copy: read `?scenario=<id>&theme=<light|dark>`
-  from `location.search`, render that state, then set `document.documentElement.dataset.ready =
-  "true"` after `document.fonts.ready` so a capture script knows when to shoot.
+```ts
+// src/fixtures.ts
+import { createFixtureSession, defineFixtures } from "@jethac/forge/ui";
 
-Build `?fixture=1&state=<name>&theme=<light|dark>` on that shape (served by `npm run dev` at
-`http://127.0.0.1:1420`), with the synthetic cast in the app's own `src/fixtures/`, a memory
-preference adapter, and no window host.
+export const fixtures = defineFixtures<AppState>({
+  states: {
+    fresh: { data: () => EMPTY },
+    populated: { data: ({ now, random }) => sampleState(now(), random) },
+    palette: {
+      data: ({ now, random }) => sampleState(now(), random),
+      steps: [   // optional; run in order after the first render has settled
+        () => document.querySelector<HTMLButtonElement>('[aria-label="Search commands"]')!.click(),
+        async ({ waitFor }) => { await waitFor(() => document.querySelector('[role="dialog"]')); },
+      ],
+    },
+  },
+});
+export const openFixture = () => createFixtureSession(fixtures);
+
+// src/main.tsx
+const fixture = import.meta.env.MODE === "production" ? null : (await import("./fixtures")).openFixture();
+createRoot(container).render(<App initialState={fixture?.data} initialTheme={fixture?.theme}
+  preferenceAdapter={fixture?.preferenceAdapter} now={fixture?.now} random={fixture?.random}
+  onViewportReady={fixture?.hold("3D viewport")} />);
+void fixture?.settle({ root: container });
+```
+
+| Part of the session | Use |
+|---|---|
+| `data`, `theme`, `name` | Initial state. `createFixtureSession` returns null when the URL has no `fixture=1`, so every use is optional |
+| `preferenceAdapter` | A new `createMemoryPreferenceAdapter()`: no saved layout, setting or dismissed hint. Pass it to both `docking` and `settings` |
+| `now`, `random` | Fixed clock (2026-01-15T09:00:00Z) and seeded generator with the shapes of `Date.now` and `Math.random`; set `now` and `seed` on the registry to change them. Nothing global is patched, so the app must take its time and randomness from these |
+| `hold(label)` | Delays the ready signal until the returned function is called. Take it before rendering; release it from a viewport's `onReady` or when async data has arrived |
+| `settle({ root, timeoutMs })` | Call once, after `render`. Waits for content in `root`, for the holds and for 3 animation frames without a DOM change; runs the steps, settling after each; waits for fonts. Each wait is limited to 10 s by default |
+
+The page reports on `<html>`: `data-ready` is `pending`, `true` or `error` (with the reason in
+`data-ready-error`), and `data-fixture-states` is a JSON array of the registered names, which is how
+the capture script finds them. State names are lower-case words joined by hyphens.
+
+Give a fixture no window host. Keep fixtures out of the shipped bundle with the `MODE` check above:
+Vite replaces it at build time and drops the import. Dev servers and `vite build --mode fixture`
+have them. `examples/workbench` registers `fresh`, `empty`, `populated`, `dense` and `palette`
+(`src/fixtures.ts`).
+
+```sh
+npm ci && npm run example:install            # at the repo root; the example has its own lockfile
+cd examples/workbench
+npm run preview:fixture -- --port 4190       # then /?fixture=1&state=populated&theme=dark
+```
+
+`npm run dev` serves the same URLs at `http://127.0.0.1:1420`.
 
 ## 4. Capture
 
-**No app-level capture is provided - app builds it.** What exists is a component-scenario
-harness, `tests/parity`, which is not run by CI and is not an npm script of the root package.
-
-| Piece | Where | Notes |
-|---|---|---|
-| Browser capture | `tests/parity/capture.mjs` | Starts a Vite server on a free port, launches Chromium through `playwright-core 1.63.0` with `ignoreDefaultArgs: ["--hide-scrollbars"]`, `deviceScaleFactor: 1`, waits for `html[data-ready=true]`, `page.screenshot({ animations: "disabled", caret: "hide" })` |
-| What it renders | `tests/parity/scenarios.json`, `react/scenarios.tsx` | 21 component scenarios (`typography`, `panel`, `buttons`, `inputs`, `select`, `toggles`, `header`, `status-bar`, `menu-open`, `context-menu`, `modal`, `confirm`, `toasts`, `palette`, `settings`, `docking`, ...) at each scenario's own size, light and dark. Not a whole app, not app states |
-| Output | `tests/parity/renders/react/<id>-<theme>.png` | `compare.mjs` diffs against the Slint renders with `pixelmatch 7.1.0` (threshold 0.1) and writes `renders/report.{json,md,html}`; it always exits 0 |
-| Font | `crates/tools-frontend-slint/ui/fonts/InterVariable.ttf` served through `@font-face` | So both toolkits shape the same glyphs |
+`scripts/capture-app.mjs` builds an app with `--mode fixture` into a temporary directory, serves it,
+and writes one PNG per state x theme x size with headless Chromium. It needs no display and no GPU.
+CI runs it and uploads the PNGs as the `workbench-captures` artifact.
 
 ```sh
-# in tests/parity, after `npm ci` at the root and `npm install` here
-node capture.mjs --out renders/react --only modal
-tests/parity/run.sh            # Slint under xvfb + React + compare; Linux build box
+npm ci && npm run example:install
+npm run browser:install                      # once per Playwright version; see below
+npm run capture:workbench                    # captures/workbench/<state>-<theme>-<width>x<height>.png
 ```
 
-How Chromium gets installed for `playwright-core` is **unverified** (no install step in the repo).
-For an app: copy `capture.mjs`, point it at the app's Vite root, loop over fixture states and
-themes at 1280x800 (the example's Tauri window; its minimum is 800x520). Capture of the real
-Tauri window is **not provided**; the Vite build in Chromium stands in for it.
+`capture:workbench` covers 5 states, 2 themes and 3 sizes: 800x520 (the smallest window
+`tauri.conf.json` allows), 1280x800 (its default) and 1920x1080. For another app, install
+`playwright-core` 1.63.0 next to its Vite; the script ships in the package:
+
+```sh
+npm install -D -E playwright-core@1.63.0
+npx playwright-core install chromium         # not run in this form; the root script is the same installer
+node node_modules/@jethac/forge/scripts/capture-app.mjs --sizes 800x520,1280x800
+```
+
+| Option | Default |
+|---|---|
+| `--root <dir>` / `--url <url>` | Build and serve the Vite app in the current directory / capture an app that is already served |
+| `--mode`, `--out` | `fixture`, `captures` |
+| `--states`, `--themes`, `--sizes` | Every registered state, `light,dark`, `1280x800` |
+| `--jobs` | Half the CPUs, at most 4. Each job is its own browser |
+
+It exits non-zero when a state reports an error, throws, or never becomes ready.
+
+**The browser.** `npm run browser:install` runs `playwright install chromium` from the pinned
+`@playwright/test 1.63.0`, so the revision always matches. Extra flags follow `--`: `--only-shell`
+leaves out the full browser that `--headed` needs, and `--with-deps` also installs system libraries
+(Linux, needs root; CI uses both, `--with-deps` was only run there). The download goes to `~/.cache/ms-playwright` on Linux, or to
+`PLAYWRIGHT_BROWSERS_PATH`. `tests/parity` pins the same version and uses the same browser.
+
+**WebGL.** `scripts/browser-options.mjs` launches Chromium with `--disable-gpu
+--enable-unsafe-swiftshader`, so `Viewport3D` is drawn by SwiftShader on the CPU everywhere. It also
+fixes the scale, locale, time zone and reduced motion. Fonts still come from the machine: Inter is
+not bundled for React, so compare captures only between machines with the same fonts.
+
+Capture of the real Tauri window is **not provided**; the Vite build in Chromium stands in for it.
+
+The component harness, `tests/parity`, is separate: 21 component scenarios
+(`tests/parity/scenarios.json`) in Chromium and in Slint, compared with `pixelmatch`. CI does not
+run it, and `compare.mjs` always exits 0.
+
+```sh
+# in tests/parity, after `npm ci` at the root and `npm ci` here
+node capture.mjs --out renders/react --only modal
+tests/parity/run.sh            # not run here: Slint under xvfb + React + compare
+```
 
 ## 5. Driving and testing
 
-Driver in the repo: Vitest + jsdom + Testing Library, finding controls by role and accessible
-name. No browser-level test suite exists for React (`docs/status.md` cites Playwright checks made
-in the consumer app Atelier, outside this repo).
+Two suites. Vitest + jsdom + Testing Library covers components and logic; Playwright covers what
+needs layout, a pointer or WebGL, against the fixture build of `examples/workbench`.
 
 `vitest.config.ts` to copy: `environment: 'jsdom'`, `setupFiles: ['./tests/setup.ts']` (imports
 `@testing-library/jest-dom/vitest`, `afterEach(cleanup)`), `restoreMocks: true`, plugin `react()`.
@@ -244,7 +322,21 @@ in the consumer app Atelier, outside this repo).
 Stable accessible names to drive: `Search commands`, `Workspace settings`, `Command palette`,
 `Commands` (listbox), `Settings`, `Search settings`, `Application menus`, `Docking workspace`,
 `Layouts`, `Saved layout`, `Layout name`, `Move <panel title>`, `Maximize <panel title>`,
-`Hotbox`, `Close modal`, `Dismiss`, `Application status`.
+`Hotbox`, `Close modal`, `Dismiss`, `Application status` (find this one by label: a `<footer>` inside
+`<main>` has no `contentinfo` role).
+
+The browser suite is `tests/browser/*.spec.ts` with `playwright.config.ts`. It covers dropping a dock
+tab into another group and on a panel's edge, tap-Space maximise and hold-Space hotbox, `Viewport3D`
+mounting, drawing and resizing, `Viewport2D` fitting and picking, the command palette, theming, a
+clean relaunch, and the 800x520 window in every content state. Patterns to copy:
+
+| Need | How (`tests/browser`) |
+|---|---|
+| Open a state | `openFixture(page, { state, theme })`: `goto`, then `expect(html).toHaveAttribute('data-ready', 'true')`. No sleeps; everything after that is a retrying assertion |
+| Page errors | The `test` in `fixture.ts` fails any test whose page threw |
+| Drag a dock tab | `page.mouse` down on `getByRole('tab')`, `move(x, y, { steps: 5 })`, assert the drop label (`Add as tab`, `Dock left`), `up`. Within 24% of an edge splits; the middle adds a tab |
+| Tap or hold Space | `page.clock.install()` and `pauseAt()` after the page is ready, hover the viewport, then `runFor(250)` between key down and up |
+| Is the canvas blank? | Copy it with `drawImage` inside `requestAnimationFrame`, right after the viewport drew; later the buffer is gone (`preserveDrawingBuffer` is off) |
 
 ```sh
 npm ci
@@ -252,14 +344,22 @@ RUSTUP_TOOLCHAIN=stable npm test     # vitest run; packages/host/src/cross-langu
 npm run typecheck                    # tsc --noEmit
 npm run build
 npm test -- packages/ui              # one package
+
+npm run example:install              # once: the example's own dependencies
+npm run browser:install              # once: section 4
+npm run test:browser                 # builds the library, then the fixture build, then playwright test
+npx playwright test -g "hotbox"      # some tests, without rebuilding the library
 ```
 
-CI (`.github/workflows/ci.yml`, job `frontend`) runs `npm ci`, `cargo +stable build --locked -p
+The example imports the library from `dist/`, so after a change in `packages/` rebuild before
+`npx playwright test`. The suite serves on port 4187 (`FORGE_BROWSER_PORT` to change it). A failure
+leaves a screenshot and a trace in `test-results/`.
+
+CI (`.github/workflows/ci.yml`): job `frontend` runs `npm ci`, `cargo +stable build --locked -p
 jethac-forge-host-tauri --example host_codec_roundtrip`, `npm test`, `npm run typecheck`, `npm run
-build`. There is no lint or format step for TypeScript. For an app: its own `vitest run` and `tsc
---noEmit`. A real browser driver (Playwright against the fixture build) is **not provided - app
-builds it**; jsdom has no layout, so sizes, overlap and WebGL cannot be tested there (the
-library's own tests inject the CSS files by hand and still cannot measure layout).
+build`; job `frontend-browser` installs the example and Chromium, runs `npm run test:browser` and
+`npm run capture:workbench`, and uploads the captures. There is no lint or format step for
+TypeScript. An app needs its own `vitest run`, `tsc --noEmit` and browser suite.
 
 ## 6. Accessibility
 
@@ -356,11 +456,12 @@ Limits to plan around:
 | 13 | `toast.*` with no `ToastProvider` logs "Toast provider not mounted" and shows nothing; toast action buttons are held back while an `aria-modal` dialog is visible | Mount `ToastProvider` at the root; don't put a required action only in a toast |
 | 14 | Settings: device and operator fields persist through `preferenceAdapter`; project and document fields go **only** to `onSave`. Draft values are `boolean \| string` (numbers are strings until saved) | Supply `onSave` whenever such fields exist; validate with `validateSettingsDraft` |
 | 15 | `Viewport3D` copies and replaces all mesh buffers on every `meshes` change; `Viewport2D` is SVG with CPU picking. No performance figure exists for either | Publish a new array only when data changes; measure before streaming at frame rate; sample curves yourself (`Viewport2D` draws polylines and closed rings, no Bézier) |
-| 16 | jsdom tests prove nothing about WebGL, real pointer gestures, layout or `ResizeObserver` | Check viewports and drag-docking in a real browser against the fixture build |
+| 16 | jsdom tests prove nothing about WebGL, real pointer gestures, layout or `ResizeObserver` | Check viewports and drag-docking in a real browser against the fixture build (section 5) |
 | 17 | Blocking the UI thread | Long work belongs in the Rust/Python side behind the app's transport. The reusable job, worker supervision and reconnect layers are listed as open in `docs/status.md`: **app builds them** |
 | 18 | Browser multi-window uses a same-origin popup broker that dies with the original opener; direct drag into a sibling window and restoring OS window positions are not implemented | Treat native windows as a Tauri feature; offer "Move to new window" and `returnToMain()` |
 | 19 | CSP: the example sets `"csp": null`. `nonce` covers the two injected `<style>` tags only; the dock and viewports also use inline `style` attributes. `docs/housecat-adoption-ui.md` says CSP acceptance is not established | Behaviour under a strict `style-src` is **unverified**; test the real policy early |
 | 20 | `styles.css` has an `@media (max-width: 860px)` block for `atelier-mobile-views` classes that no component renders | Desktop widths only; narrow windows make the dock scroll rather than squeeze panels below their minima |
+| 21 | A viewport fits its content as it mounts, but inside the dock it does not have its final size until after the first render, and resizing keeps the zoom. `Viewport2D` therefore opens cropped in a small window | Call `controller.fitAll()` again two animation frames after `onReady` (`fitAfterLayout` in `examples/workbench/src/panels.tsx`) |
 
 ## Gaps an app-building pipeline must fill
 
@@ -368,14 +469,15 @@ Limits to plan around:
 |---|---|---|
 | Guide (tours, checklist, help, topics, beacons) | Not in `@jethac/forge`; provided by `@jethac/onboarding` | The wiring to the shell: panel host over the dock, action catalogue wrapper, token mapping, preference-backed store |
 | Honest empty states | Not in `@jethac/forge`; text and kinds come from `@jethac/onboarding` | Placement per surface, styled with the shell's tokens |
-| Fixture mode | Nothing | `?fixture=1&state=<name>` + synthetic cast + memory preference adapter |
-| Capture of every state | Component scenarios only (`tests/parity`) | A Playwright script over fixture states x themes x sizes |
-| Real-browser driving, tour runner, card-overlap check | Nothing (jsdom only) | Playwright suite against the fixture build |
+| Fixture mode | Provided: `defineFixtures`, `createFixtureSession` | The app's states and synthetic cast, and passing the session to the app |
+| Capture of every state | Provided: `scripts/capture-app.mjs`. No capture of the Tauri window, no pixel comparison between runs | The list of sizes; a baseline comparison if wanted |
+| Real-browser driving | Provided for the shell: `tests/browser` against `examples/workbench` | The app's own Playwright suite on the same helpers |
+| Tour runner, card-overlap check | Nothing in a real browser | Playwright tests that walk the guide in the fixture build |
 | Lists, tables, trees, virtualisation | Nothing | Custom widgets or a third-party library, styled with `--atelier-*` |
 | Popover, tooltip, banner, badge, spinner, app tabs, nav bar | Nothing | Custom widgets |
 | Keyboard shortcuts | Display text only | A key-binding layer over the action catalogue |
 | App palette, type scale, motion tokens, themed viewports | Fixed light/dark palette; no type or motion tokens; viewports hard-coded dark | Override `--atelier-*` (unverified), add app-level variables; viewports need a Forge change |
-| Accessibility audit and contrast check | Nothing | axe (or similar) in the browser suite; contrast script over the tokens |
+| Accessibility audit and contrast check | Nothing | axe (or similar) in the app's browser suite; contrast script over the tokens |
 | Long jobs, progress, cancel, reconnect | Journal and transport only | App job layer and its progress UI |
 | TypeScript lint and format | No config in the repo | The app's own |
-| Whole-app React example with real content | `examples/workbench` has placeholder panels | The app is the first |
+| Whole-app React example with real content | `examples/workbench`: one small synthetic project, kept in memory | Persistence, a backend and larger content are the app's |
