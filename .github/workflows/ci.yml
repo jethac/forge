@@ -48,6 +48,40 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
+  frontend-browser:
+    name: Frontend in a browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.15.0
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            examples/workbench/package-lock.json
+      - run: npm ci
+      - run: npm run example:install
+      # The revision comes from the pinned @playwright/test; WebGL renders on the CPU.
+      - run: npm run browser:install -- --only-shell --with-deps
+      - run: npm run test:browser
+      # Capture after a failed test too: the pictures help to see why it failed.
+      - run: npm run capture:workbench
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: workbench-captures
+          path: captures/workbench
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ failure() }}
+        with:
+          name: browser-test-results
+          path: test-results
+          if-no-files-found: ignore
+
   rust-msrv:
     name: Rust MSRV
     runs-on: ubuntu-24.04

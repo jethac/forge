@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import type { WindowHostSession } from "@jethac/forge/host";
 import {
   ThemeProvider,
@@ -11,17 +11,19 @@ import {
   type DockCommand,
   type DockCommandResult,
   type MenuDefinition,
+  type PreferenceAdapter,
   type SettingsRegistration,
   type ThemeName,
 } from "@jethac/forge/ui";
 import "@jethac/forge/ui/styles.css";
 import { APP_ID, currentLayout, isTauri } from "./host";
 import { createPanels, type PanelId } from "./panels";
+import { EMPTY_WORKBENCH, SAMPLE_PROJECT, createPart, workbenchReducer, type WorkbenchState } from "./project";
 
 type ThemeChoice = "system" | ThemeName;
 
 const SETTINGS_VERSION = 1;
-const preferenceAdapter = createBrowserPreferenceAdapter();
+const browserPreferences = createBrowserPreferenceAdapter();
 
 let requestSequence = 0;
 
@@ -48,6 +50,13 @@ function useSystemDark() {
 export interface AppProps {
   host?: WindowHostSession;
   hostError?: string;
+  /** The rest is what a fixture replaces (src/main.tsx); a normal launch leaves it out. */
+  initialState?: WorkbenchState;
+  initialTheme?: ThemeName;
+  preferenceAdapter?: PreferenceAdapter;
+  now?: () => number;
+  random?: () => number;
+  onViewport3DReady?: () => void;
 }
 
 export function App(props: AppProps) {
@@ -58,11 +67,22 @@ export function App(props: AppProps) {
   );
 }
 
-function Workbench({ host, hostError }: AppProps) {
+function Workbench({
+  host,
+  hostError,
+  initialState = EMPTY_WORKBENCH,
+  initialTheme,
+  preferenceAdapter = browserPreferences,
+  now = Date.now,
+  random = Math.random,
+  onViewport3DReady,
+}: AppProps) {
   const { addToast } = useToast();
   const systemDark = useSystemDark();
-  const [themeChoice, setThemeChoice] = useState<ThemeChoice>("system");
+  const [themeChoice, setThemeChoice] = useState<ThemeChoice>(initialTheme ?? "system");
   const [dockCommand, setDockCommand] = useState<DockCommand>();
+  const [state, dispatch] = useReducer(workbenchReducer, initialState);
+  const { project, selectedId } = state;
   const theme = resolveTheme(themeChoice, systemDark);
   const secondary = host?.identity.secondary ?? false;
 
@@ -87,7 +107,7 @@ function Workbench({ host, hostError }: AppProps) {
     return () => {
       cancelled = true;
     };
-  }, [addToast]);
+  }, [addToast, preferenceAdapter]);
 
   // A secondary window takes ownership only once its shell is mounted and ready.
   useEffect(() => {
@@ -103,7 +123,17 @@ function Workbench({ host, hostError }: AppProps) {
     }
   }, [hostError, addToast]);
 
-  const panels = useMemo(createPanels, []);
+  const openSample = useCallback(() => dispatch({ type: "open", project: SAMPLE_PROJECT, at: now() }), [now]);
+  const addPart = useCallback(() => {
+    if (project) dispatch({ type: "add", part: createPart(project, random), at: now() });
+  }, [project, random, now]);
+  const select = useCallback((id: string | null) => dispatch({ type: "select", id }), []);
+  const toggleVisible = useCallback((id: string) => dispatch({ type: "toggle-visible", id }), []);
+
+  const panels = useMemo(
+    () => createPanels({ state, onOpenSample: openSample, onAddPart: addPart, onSelect: select, onToggleVisible: toggleVisible, onViewport3DReady }),
+    [state, openSample, addPart, select, toggleVisible, onViewport3DReady],
+  );
 
   // Each request needs a fresh ID. The workspace reports applied, rejected or superseded.
   const reveal = useCallback((panelId: PanelId) => {
@@ -124,6 +154,16 @@ function Workbench({ host, hostError }: AppProps) {
 
   const actions: ActionPresentation[] = useMemo(
     () => [
+      { id: "project.open-sample", label: "Open Sample Project", group: "Project", onInvoke: openSample },
+      {
+        id: "project.add-part",
+        label: "Add Part",
+        aliases: ["new", "block"],
+        group: "Project",
+        disabled: !project,
+        disabledReason: project ? undefined : "Open a project first.",
+        onInvoke: addPart,
+      },
       { id: "view.reveal.library", label: "Reveal Library", group: "View", onInvoke: () => reveal("library") },
       { id: "view.reveal.inspector", label: "Reveal Inspector", group: "View", onInvoke: () => reveal("inspector") },
       { id: "view.reveal.output", label: "Reveal Output", group: "View", onInvoke: () => reveal("bottom") },
@@ -167,11 +207,19 @@ function Workbench({ host, hostError }: AppProps) {
           ),
       },
     ],
-    [host, secondary, theme, addToast, reveal],
+    [host, secondary, theme, project, addToast, reveal, openSample, addPart],
   );
 
   const menus: MenuDefinition[] = useMemo(
     () => [
+      {
+        id: "project",
+        label: "Project",
+        items: [
+          { id: "project.open-sample", actionId: "project.open-sample" },
+          { id: "project.add-part", actionId: "project.add-part" },
+        ],
+      },
       {
         id: "view",
         label: "View",
@@ -223,12 +271,21 @@ function Workbench({ host, hostError }: AppProps) {
         },
       },
     }),
-    [],
+    [preferenceAdapter],
   );
 
-  const status = host
-    ? host.identity.windowId + " - project " + host.identity.projectId
-    : "No window host";
+  const docking = useMemo(
+    () => ({ appId: APP_ID, preferenceAdapter, defaultLayout: createNamedSlotLayout(), windowHost: host }),
+    [preferenceAdapter, host],
+  );
+
+  const status = (
+    <>
+      {project ? `${project.name}: ${project.parts.length} parts` : "No project"}
+      {selectedId ? "1 selected" : null}
+      {host ? host.identity.windowId + " - project " + host.identity.projectId : "No window host"}
+    </>
+  );
 
   return (
     <ThemeProvider theme={theme}>
@@ -239,12 +296,7 @@ function Workbench({ host, hostError }: AppProps) {
         actions={actions}
         menus={menus}
         settings={settings}
-        docking={{
-          appId: APP_ID,
-          preferenceAdapter,
-          defaultLayout: createNamedSlotLayout(),
-          windowHost: host,
-        }}
+        docking={docking}
         dockCommand={dockCommand}
         onDockCommandResult={onDockCommandResult}
         onDockLayoutChange={(layout) => {

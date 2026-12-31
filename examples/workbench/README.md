@@ -1,8 +1,11 @@
 # Example: workbench
 
-A runnable reference application showing how a consumer composes the shared stack. It has
-no domain of its own: the six panels are placeholders, so everything on screen comes from
-the library's public entrypoints rather than from application code.
+A runnable reference application showing how a consumer composes the shared stack. Its
+six panels show one small synthetic project (a list of simple solids, held in memory), so
+that the shell, the docking and both viewports have real content to work with. It opens
+with no project; choose **Open sample project**. Each window keeps its own copy of the
+project: moving a panel to another window moves the panel, not the data. A real application
+syncs that through its own backend.
 
 ## What it demonstrates
 
@@ -10,6 +13,8 @@ the library's public entrypoints rather than from application code.
 | --- | --- | --- |
 | Workspace composition | `src/App.tsx` | `WorkspaceShell` with `title`, `theme`, `panels`, `actions`, `menus`, `settings`, `status` |
 | Panel registration | `src/panels.tsx` | `DockPanel[]` with stable IDs; `viewport: true` on the 2D and 3D slots for tap/hold-Space |
+| Content and viewports | `src/project.ts`, `src/panels.tsx` | `Viewport3D` with `MeshDescriptor[]`, `Viewport2D` with `PathDescriptor[]`, and one selection shared by the list, both viewports and the inspector |
+| Fixture states | `src/fixtures.ts`, `src/main.tsx` | `defineFixtures`, `createFixtureSession`: `?fixture=1&state=<name>&theme=<light\|dark>` |
 | Docking | `src/App.tsx` | `docking={{ appId, preferenceAdapter, defaultLayout, windowHost }}` with `createBrowserPreferenceAdapter` and `createNamedSlotLayout` |
 | Imperative dock requests | `src/App.tsx` | `dockCommand` (`activate`, `reset`) with a fresh `requestId` per request, and `onDockCommandResult` surfacing a `rejected` status as an error toast |
 | One action catalog | `src/App.tsx` | `ActionPresentation[]` resolved by both `MenuDefinition[]` and the Cmd/Ctrl+K palette; `disabled`/`disabledReason` on the secondary-window-only action |
@@ -74,6 +79,27 @@ Three pieces are required, and all three are in `src-tauri/`:
 Secondary windows load the same frontend entrypoint, so `src/host.ts` branches on
 `__TAURI_INTERNALS__` rather than on which window it is in, and `src/App.tsx` reads
 `host.identity.secondary` to decide whether to call `acceptPanels()`.
+
+## Fixture states, screenshots and browser tests
+
+`src/fixtures.ts` registers the states the app can be launched into: `fresh`, `empty`,
+`populated`, `dense` and `palette`. A fixture has synthetic data, a fixed clock, no saved
+preferences and no window host. `npm run dev` serves them, for example at
+`http://127.0.0.1:1420/?fixture=1&state=populated&theme=dark`; the production build leaves
+them out.
+
+From the repository root:
+
+```sh
+npm ci
+npm run example:install      # this directory's dependencies
+npm run browser:install      # Chromium for the pinned Playwright
+npm run capture:workbench    # one PNG per state, theme and window size in captures/workbench
+npm run test:browser         # tests/browser, against the fixture build of this app
+```
+
+[The React stack profile](../../docs/stack-profile-react.md) covers the convention, the
+options and how to use both in another app (sections 3 to 5).
 
 ## How this example depends on the library
 
