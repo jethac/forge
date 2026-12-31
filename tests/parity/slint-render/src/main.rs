@@ -6,8 +6,6 @@
 
 use std::{cell::RefCell, collections::VecDeque, path::PathBuf, rc::Rc, time::Duration};
 
-use serde::Deserialize;
-use slint::ComponentHandle;
 use jethac_forge_slint::docking::{DockPanelSpec, NamedSlotWidths, create_named_slot_layout};
 use jethac_forge_slint::settings::{
     SettingField, SettingKind as FieldKind, SettingScope, SettingsCategory, SettingsDraft,
@@ -15,6 +13,8 @@ use jethac_forge_slint::settings::{
 };
 use jethac_forge_slint::toasts::{ToastAction, ToastKind as Kind, ToastOptions};
 use jethac_forge_slint::{Action, Commands, Menu, MenuItem, ShellWindow, ThemeName};
+use serde::Deserialize;
+use slint::ComponentHandle;
 
 slint::include_modules!();
 jethac_forge_slint::shell_window!(Harness);

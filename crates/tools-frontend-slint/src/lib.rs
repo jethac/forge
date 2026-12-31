@@ -819,7 +819,8 @@ macro_rules! shell_window {
                     ))
                 };
                 let global = self.global::<ShellDock>();
-                let shown: Vec<DockPanelView> = $crate::slint::Model::iter(&global.get_panels()).collect();
+                let shown: Vec<DockPanelView> =
+                    $crate::slint::Model::iter(&global.get_panels()).collect();
                 let panels: Vec<DockPanelView> = view
                     .panels
                     .iter()
@@ -875,7 +876,10 @@ macro_rules! shell_window {
                         max: separator.max as f32,
                     })
                     .collect();
-                global.set_separators($crate::sync_model(Some(global.get_separators()), separators));
+                global.set_separators($crate::sync_model(
+                    Some(global.get_separators()),
+                    separators,
+                ));
                 global.set_canvas_width(px(view.canvas.width));
                 global.set_canvas_height(px(view.canvas.height));
                 global.set_maximized(view.maximized);
@@ -1183,10 +1187,16 @@ macro_rules! guide_window {
                     description: s.description.as_str().into(),
                 };
                 global.set_panel_shortcuts(ModelRc::new(VecModel::from(
-                    view.panel_shortcuts.iter().map(map_shortcut).collect::<Vec<_>>(),
+                    view.panel_shortcuts
+                        .iter()
+                        .map(map_shortcut)
+                        .collect::<Vec<_>>(),
                 )));
                 global.set_global_shortcuts(ModelRc::new(VecModel::from(
-                    view.global_shortcuts.iter().map(map_shortcut).collect::<Vec<_>>(),
+                    view.global_shortcuts
+                        .iter()
+                        .map(map_shortcut)
+                        .collect::<Vec<_>>(),
                 )));
 
                 let map_tour = |t: &$crate::guide::GuideTourSummary| GuideTourSummary {
@@ -1294,11 +1304,7 @@ macro_rules! guide_window {
                 });
             }
 
-            fn connect_guide(
-                &self,
-                window_id: &str,
-                controller: &$crate::guide::GuideController,
-            ) {
+            fn connect_guide(&self, window_id: &str, controller: &$crate::guide::GuideController) {
                 use $crate::slint::ComponentHandle as _;
                 let global = self.global::<ShellGuide>();
                 let window_id: ::std::rc::Rc<str> = window_id.into();
@@ -1373,7 +1379,8 @@ macro_rules! guide_window {
 
             fn run_guide_action(&self, action_id: &str) {
                 use $crate::slint::ComponentHandle as _;
-                self.global::<ShellCommands>().invoke_invoke(action_id.into());
+                self.global::<ShellCommands>()
+                    .invoke_invoke(action_id.into());
             }
 
             fn refresh_guide_anchors(&self, serial: i32) {

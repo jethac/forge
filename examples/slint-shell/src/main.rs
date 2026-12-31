@@ -84,12 +84,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(guide) = app.guide.borrow().clone() {
                 guide.handle_event("dismiss-first-run", "");
                 match mode.as_str() {
-                    "spotlight" => { guide.handle_event("start-tour", "library-tour"); }
-                    "practice" => { guide.handle_event("start-practice", "inspector-tour"); }
-                    "help" => { guide.handle_event("open-help", "view-3d"); }
-                    "hub" => { guide.handle_event("open-hub", ""); }
-                    "welcome" => { guide.handle_event("open-first-run", ""); }
-                    "checklist" => { guide.handle_event("open-checklist", ""); }
+                    "spotlight" => {
+                        guide.handle_event("start-tour", "library-tour");
+                    }
+                    "practice" => {
+                        guide.handle_event("start-practice", "inspector-tour");
+                    }
+                    "help" => {
+                        guide.handle_event("open-help", "view-3d");
+                    }
+                    "hub" => {
+                        guide.handle_event("open-hub", "");
+                    }
+                    "welcome" => {
+                        guide.handle_event("open-first-run", "");
+                    }
+                    "checklist" => {
+                        guide.handle_event("open-checklist", "");
+                    }
                     _ => {}
                 }
             }

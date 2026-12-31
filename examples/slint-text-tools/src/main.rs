@@ -25,11 +25,11 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use slint::{ComponentHandle, Model, ModelNotify, ModelRc, ModelTracker, SharedString, VecModel};
 use jethac_forge_slint::marks::{self, Mark, MarkColors, MarkKind};
 use jethac_forge_slint::spell::{SpellAction, SpellSession};
 use jethac_forge_slint::toasts::ToastManager;
 use jethac_forge_slint::{Action, Commands, Menu, MenuItem, ShellWindow, ThemeName};
+use slint::{ComponentHandle, Model, ModelNotify, ModelRc, ModelTracker, SharedString, VecModel};
 
 slint::include_modules!();
 jethac_forge_slint::shell_window!(AppWindow);

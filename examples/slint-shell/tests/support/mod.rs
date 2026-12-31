@@ -47,8 +47,16 @@ pub fn launch(width: f32, height: f32) -> Running {
     let app = App::new(None, dir.clone(), false);
     let host = app.open().expect("the example opens");
     let guide = app.guide.borrow().clone().expect("the example has a guide");
-    let running = Running { app, host, guide, dir };
-    running.window("main").window().set_size(LogicalSize::new(width, height));
+    let running = Running {
+        app,
+        host,
+        guide,
+        dir,
+    };
+    running
+        .window("main")
+        .window()
+        .set_size(LogicalSize::new(width, height));
     running.settle();
     running
 }
@@ -101,7 +109,9 @@ impl Running {
             Some(AccessibleRole::Button | AccessibleRole::Tab | AccessibleRole::TextInput) => 0,
             _ => 1,
         });
-        found.into_iter().find(|e| e.size().width > 0.0 && e.size().height > 0.0)
+        found
+            .into_iter()
+            .find(|e| e.size().width > 0.0 && e.size().height > 0.0)
     }
 
     pub fn shows(&self, label: &str) -> bool {
@@ -113,7 +123,12 @@ impl Running {
             .find_in(window, label)
             .unwrap_or_else(|| panic!("nothing labelled {label:?} in {window}"));
         let (at, size) = (element.absolute_position(), element.size());
-        Rect { x: at.x, y: at.y, w: size.width, h: size.height }
+        Rect {
+            x: at.x,
+            y: at.y,
+            w: size.width,
+            h: size.height,
+        }
     }
 
     /// The tour card: controls and regions can carry the same name.
@@ -123,7 +138,12 @@ impl Running {
             .find(|element| element.accessible_description().as_deref() == Some("dialog"))
             .unwrap_or_else(|| panic!("no card titled {title:?}"));
         let (at, size) = (card.absolute_position(), card.size());
-        Rect { x: at.x, y: at.y, w: size.width, h: size.height }
+        Rect {
+            x: at.x,
+            y: at.y,
+            w: size.width,
+            h: size.height,
+        }
     }
 
     pub fn click_in(&self, window: &str, label: &str) {
@@ -141,7 +161,9 @@ impl Running {
     pub fn point_at(&self, window: &str, x: f32, y: f32) {
         self.window(window)
             .window()
-            .dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(x, y) });
+            .dispatch_event(WindowEvent::PointerMoved {
+                position: LogicalPosition::new(x, y),
+            });
         self.settle();
         mock_elapsed_time(400);
         self.settle();
@@ -159,8 +181,12 @@ impl Running {
         let position = LogicalPosition::new(rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
         let button = PointerEventButton::Left;
         let target = self.window(window);
-        target.window().dispatch_event(WindowEvent::PointerPressed { position, button });
-        target.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+        target
+            .window()
+            .dispatch_event(WindowEvent::PointerPressed { position, button });
+        target
+            .window()
+            .dispatch_event(WindowEvent::PointerReleased { position, button });
         self.settle();
     }
 
@@ -176,7 +202,9 @@ impl Running {
         let window = self.window(window);
         let window = window.window();
         for modifier in modifiers {
-            window.dispatch_event(WindowEvent::KeyPressed { text: (*modifier).into() });
+            window.dispatch_event(WindowEvent::KeyPressed {
+                text: (*modifier).into(),
+            });
         }
         for key in text.chars() {
             let text = SharedString::from(key);
@@ -184,7 +212,9 @@ impl Running {
             window.dispatch_event(WindowEvent::KeyReleased { text });
         }
         for modifier in modifiers.iter().rev() {
-            window.dispatch_event(WindowEvent::KeyReleased { text: (*modifier).into() });
+            window.dispatch_event(WindowEvent::KeyReleased {
+                text: (*modifier).into(),
+            });
         }
         self.settle();
     }
@@ -199,7 +229,9 @@ impl Running {
 
     /// Raises a guide event the way the window's own components do.
     pub fn guide_event(&self, kind: &str, arg: &str) {
-        self.window("main").global::<ShellGuide>().invoke_event(kind.into(), arg.into());
+        self.window("main")
+            .global::<ShellGuide>()
+            .invoke_event(kind.into(), arg.into());
         self.settle();
     }
 

@@ -169,7 +169,6 @@ pub fn settings_registration(data_dir: &Path, theme: Rc<dyn Fn(&str)>) -> Settin
     registration
 }
 
-
 /// A cube with one normal per face (24 vertices) and a UV sphere.
 fn meshes() -> Vec<MeshDescriptor> {
     let mut positions = Vec::new();
@@ -403,7 +402,6 @@ fn setup_viewports(gpu: &GpuContext, viewports: &ViewportHost, window: &slint::W
         }
     });
 }
-
 
 /// One open window and its viewports (which own GPU textures and buffers).
 pub struct OpenWindow {
@@ -650,8 +648,10 @@ fn commands(
     };
     let theme_app = Rc::downgrade(app);
     let mut actions = vec![
-        project_action(app, "file.new", "New project", |project| project.pieces.clear())
-            .shortcut("Ctrl N"),
+        project_action(app, "file.new", "New project", |project| {
+            project.pieces.clear()
+        })
+        .shortcut("Ctrl N"),
         project_action(app, "file.open", "Open sample project", |project| {
             project.connected = true;
             project.pieces = STARTER_PIECES.map(str::to_owned).to_vec();
@@ -664,23 +664,43 @@ fn commands(
         Action::new("edit.undo", "Undo").shortcut("Ctrl Z"),
         Action::new("edit.delete", "Delete last piece…")
             .on_invoke(on_window(|window| window.set_delete_open(true))),
-        project_action(app, "library.connect", "Connect the piece library", |project| {
-            project.connected = true;
-        }),
-        project_action(app, "library.disconnect", "Disconnect the piece library", |project| {
-            project.connected = false;
-        }),
-        project_action(app, "objects.add-starters", "Add starter pieces", |project| {
-            project.pieces = STARTER_PIECES.map(str::to_owned).to_vec();
-        }),
+        project_action(
+            app,
+            "library.connect",
+            "Connect the piece library",
+            |project| {
+                project.connected = true;
+            },
+        ),
+        project_action(
+            app,
+            "library.disconnect",
+            "Disconnect the piece library",
+            |project| {
+                project.connected = false;
+            },
+        ),
+        project_action(
+            app,
+            "objects.add-starters",
+            "Add starter pieces",
+            |project| {
+                project.pieces = STARTER_PIECES.map(str::to_owned).to_vec();
+            },
+        ),
         Action::new("objects.clear-filter", "Clear the piece filter")
             .on_invoke(on_window(|window| window.set_object_filter("".into()))),
         project_action(app, "access.view-only", "Switch to view-only", |project| {
             project.read_only = true;
         }),
-        project_action(app, "access.request-edit", "Request edit access", |project| {
-            project.read_only = false;
-        }),
+        project_action(
+            app,
+            "access.request-edit",
+            "Request edit access",
+            |project| {
+                project.read_only = false;
+            },
+        ),
         Action::new("view.theme", "Toggle theme")
             .shortcut("Ctrl Shift L")
             .on_invoke(move || {
@@ -753,7 +773,6 @@ fn commands(
         .with_settings_action("Settings…", Some("Ctrl ,")),
     )
 }
-
 
 /// Opens the native window for an identity, connected to the shared guide.
 fn factory(app: Rc<App>) -> WindowFactory {
@@ -864,7 +883,8 @@ fn factory(app: Rc<App>) -> WindowFactory {
                 ..Default::default()
             };
             let mut registration = DockingRegistration::new("slint-shell-example");
-            registration.preference_store = Some(Arc::new(JsonFilePreferenceStore::new(app.data_dir.clone())));
+            registration.preference_store =
+                Some(Arc::new(JsonFilePreferenceStore::new(app.data_dir.clone())));
             registration.host_scope = Some(identity.persistence_scope());
             let dock = jethac_forge_slint::install_dock(
                 &window,
@@ -888,10 +908,7 @@ fn factory(app: Rc<App>) -> WindowFactory {
                     guide_manifest(),
                     Some(store),
                 );
-                guide.add_role_layout(
-                    "design",
-                    design_layout(),
-                );
+                guide.add_role_layout("design", design_layout());
                 guide.add_role_layout("review", review_layout());
                 guide.set_practice_hook(Rc::new(ExamplePracticeHook {
                     app: Rc::downgrade(&app),

@@ -165,7 +165,12 @@ pub fn place_card(
     let eff_gap = gap.max(0.0);
 
     // Phase 1: full desired size on preferred side order with requested gap.
-    for side in [CardSide::Right, CardSide::Left, CardSide::Bottom, CardSide::Top] {
+    for side in [
+        CardSide::Right,
+        CardSide::Left,
+        CardSide::Bottom,
+        CardSide::Top,
+    ] {
         if let Some(p) = try_side_exact(
             side,
             target,
@@ -202,20 +207,27 @@ pub fn place_card(
     // Phase 3: relax gap to 0 and try with outer window margin (and emergency floor)
     // so the subject is still never covered if any side strip exists.
     for (m_left, m_top, m_right, m_bottom, g, floor_w, floor_h) in [
-        (inner_left, inner_top, inner_right, inner_bottom, 0.0, min_w, min_h),
-        (0.0, 0.0, win_w, win_h, 0.0, EMERGENCY_MIN_WIDTH.min(desired_w), EMERGENCY_MIN_HEIGHT.min(desired_h)),
+        (
+            inner_left,
+            inner_top,
+            inner_right,
+            inner_bottom,
+            0.0,
+            min_w,
+            min_h,
+        ),
+        (
+            0.0,
+            0.0,
+            win_w,
+            win_h,
+            0.0,
+            EMERGENCY_MIN_WIDTH.min(desired_w),
+            EMERGENCY_MIN_HEIGHT.min(desired_h),
+        ),
     ] {
         if let Some(p) = best_shrunk_side(
-            target,
-            desired_w,
-            desired_h,
-            floor_w,
-            floor_h,
-            m_left,
-            m_top,
-            m_right,
-            m_bottom,
-            g,
+            target, desired_w, desired_h, floor_w, floor_h, m_left, m_top, m_right, m_bottom, g,
         ) {
             return p;
         }

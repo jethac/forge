@@ -189,12 +189,7 @@ pub fn check_coverage(manifest: &GuideManifest, env: &CoverageEnv) -> CoverageRe
             });
         }
         for pid in &role.primary_panels {
-            check_panel(
-                &format!("role '{}'", role.id),
-                pid,
-                env,
-                &mut report,
-            );
+            check_panel(&format!("role '{}'", role.id), pid, env, &mut report);
         }
     }
 
@@ -352,12 +347,14 @@ pub fn check_coverage(manifest: &GuideManifest, env: &CoverageEnv) -> CoverageRe
 
         if let Some(first_step) = tour.steps.first() {
             match &first_step.anchor_id {
-                None => report.errors.push(CoverageError::FirstStepNotVisibleOnFreshLaunch {
-                    tour_id: tour.id.clone(),
-                    step_id: first_step.id.clone(),
-                    anchor_id: None,
-                    reason: "first step has no anchor_id".to_owned(),
-                }),
+                None => report
+                    .errors
+                    .push(CoverageError::FirstStepNotVisibleOnFreshLaunch {
+                        tour_id: tour.id.clone(),
+                        step_id: first_step.id.clone(),
+                        anchor_id: None,
+                        reason: "first step has no anchor_id".to_owned(),
+                    }),
                 Some(anchor_id) => {
                     let matching: Vec<&AnchorRect> = env
                         .fresh_launch_anchors
@@ -365,24 +362,28 @@ pub fn check_coverage(manifest: &GuideManifest, env: &CoverageEnv) -> CoverageRe
                         .filter(|a| a.anchor_id == *anchor_id)
                         .collect();
                     if matching.is_empty() {
-                        report.errors.push(CoverageError::FirstStepNotVisibleOnFreshLaunch {
-                            tour_id: tour.id.clone(),
-                            step_id: first_step.id.clone(),
-                            anchor_id: Some(anchor_id.clone()),
-                            reason: "anchor is not mounted on fresh launch".to_owned(),
-                        });
+                        report
+                            .errors
+                            .push(CoverageError::FirstStepNotVisibleOnFreshLaunch {
+                                tour_id: tour.id.clone(),
+                                step_id: first_step.id.clone(),
+                                anchor_id: Some(anchor_id.clone()),
+                                reason: "anchor is not mounted on fresh launch".to_owned(),
+                            });
                     } else if !matching.iter().any(|a| a.is_visible_named()) {
                         let reason = if !matching.iter().any(|a| a.is_renderable()) {
                             "anchor is hidden or zero-sized on fresh launch"
                         } else {
                             "anchor has no visible name/label on fresh launch"
                         };
-                        report.errors.push(CoverageError::FirstStepNotVisibleOnFreshLaunch {
-                            tour_id: tour.id.clone(),
-                            step_id: first_step.id.clone(),
-                            anchor_id: Some(anchor_id.clone()),
-                            reason: reason.to_owned(),
-                        });
+                        report
+                            .errors
+                            .push(CoverageError::FirstStepNotVisibleOnFreshLaunch {
+                                tour_id: tour.id.clone(),
+                                step_id: first_step.id.clone(),
+                                anchor_id: Some(anchor_id.clone()),
+                                reason: reason.to_owned(),
+                            });
                     }
                 }
             }

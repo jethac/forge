@@ -825,7 +825,7 @@ pub fn compute_geometry(
         }
         walk(node, &registry)
     };
-    let min = layout.root.as_ref().map(&minimum).unwrap_or_default();
+    let min = layout.root.as_ref().map(minimum).unwrap_or_default();
     let mut result = DockGeometry {
         width: js_max(bounds.width, min.width),
         height: js_max(bounds.height, min.height),
