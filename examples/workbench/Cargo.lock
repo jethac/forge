@@ -786,13 +786,13 @@ dependencies = [
 name = "example-workbench"
 version = "0.1.0"
 dependencies = [
+ "jethac-forge-host-tauri",
  "log",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-log",
- "tools-frontend-host-tauri",
 ]
 
 [[package]]
@@ -1598,6 +1598,28 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps",
+]
+
+[[package]]
+name = "jethac-forge-contracts"
+version = "0.1.0"
+dependencies = [
+ "flatbuffers",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "jethac-forge-host-tauri"
+version = "0.1.0"
+dependencies = [
+ "flatbuffers",
+ "jethac-forge-contracts",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
+ "uuid",
 ]
 
 [[package]]
@@ -3627,28 +3649,6 @@ name = "toml_writer"
 version = "1.1.2+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d56353a2a665ad0f41a421187180aab746c8c325620617ad883a99a1cbe66d2"
-
-[[package]]
-name = "tools-frontend-contracts"
-version = "0.1.0"
-dependencies = [
- "flatbuffers",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "tools-frontend-host-tauri"
-version = "0.1.0"
-dependencies = [
- "flatbuffers",
- "serde",
- "serde_json",
- "tauri",
- "tauri-plugin",
- "tools-frontend-contracts",
- "uuid",
-]
 
 [[package]]
 name = "tower"

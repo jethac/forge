@@ -1,6 +1,6 @@
-use tools_frontend_mesh::skin::*;
-use tools_frontend_mesh::transform::{invert_affine, invert_affine_counted};
-use tools_frontend_mesh::{Mat4, Mesh, MeshProfile};
+use jethac_forge_mesh::skin::*;
+use jethac_forge_mesh::transform::{invert_affine, invert_affine_counted};
+use jethac_forge_mesh::{Mat4, Mesh, MeshProfile};
 const I: Mat4 = [
     1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
 ];

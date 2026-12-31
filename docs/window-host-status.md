@@ -20,7 +20,7 @@ Add this capability permission to the app, for both initial and generated window
 ```
 
 ```ts
-import { createTauriWindowHost } from '@jethac/tools-frontend-stack/host';
+import { createTauriWindowHost } from '@jethac/forge/host';
 import { invoke } from '@tauri-apps/api/core';
 
 const host = await createTauriWindowHost({
@@ -86,7 +86,7 @@ pending: current `state` cannot prove the earlier release will not commit later.
 
 ## Verification evidence (2026-09-06, Windows)
 
-- `cargo test -p tools-frontend-host-tauri --lib`: thirteen registry/native tests passed, including main release, P1/P2 rebootstrap, stale identities, pending/secondary refusal, injected persistence failure and a real filesystem recovery write failure; the real Tauri 2.11.5 plugin, native WebviewWindowBuilder and destruction hook compile on this Windows host.
+- `cargo test -p jethac-forge-host-tauri --lib`: thirteen registry/native tests passed, including main release, P1/P2 rebootstrap, stale identities, pending/secondary refusal, injected persistence failure and a real filesystem recovery write failure; the real Tauri 2.11.5 plugin, native WebviewWindowBuilder and destruction hook compile on this Windows host.
 - `npm test -- packages/host`: nineteen tests passed, including acknowledged transfer, cancellation, timeout, creation failure, complete ownership replacement, delayed poll/concurrent-command ordering, source reload, nested transfer, surviving-window return, browser popup blocking/close, authenticated release, storage failure, recovery across broker restart, and TS → Rust → TS generated-codec round trip.
 - `npm run typecheck`: passed at the verification point.
 

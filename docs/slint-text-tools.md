@@ -1,7 +1,7 @@
 # The Slint shell for text tools: spike results
 
 2026-11-23. Step 1 of the plan to move Byron and Housecat onto
-`tools-frontend-slint`. The shell had only been used by Atelier, a 3D and 2D
+`jethac-forge-slint`. The shell had only been used by Atelier, a 3D and 2D
 editor. This spike runs it against what a writing tool and a translation tool
 need, on the Slint revision the crate pins (`jethac/slint` `f40541c`, Slint
 1.20, winit and Skia).
@@ -90,7 +90,7 @@ All of this is on `slint/text-tools`, with tests in `src/tests.rs`,
 ### An editor surface
 
 ```slint
-import { ProseEditor } from "@jethaforge";
+import { ProseEditor } from "@forge";
 
 scene := ProseEditor {
     label: "Scene text";            // accessible name
@@ -130,7 +130,7 @@ model that builds rows on demand:
 
 ```slint
 import { ListView } from "std-widgets.slint";
-import { MarkedText, TagChip, StatusBadge } from "@jethaforge";
+import { MarkedText, TagChip, StatusBadge } from "@forge";
 
 ListView {
     for row[index] in root.segments: Rectangle {

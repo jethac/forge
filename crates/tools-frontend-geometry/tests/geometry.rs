@@ -1,4 +1,4 @@
-use tools_frontend_geometry::{
+use jethac_forge_geometry::{
     Affine2, Curve, Easing, GeometryError, Point2, Polygon, SeamCorrespondence, SeamDirection,
     SegmentIntersection, Tolerance, Winding, segment_intersection,
 };

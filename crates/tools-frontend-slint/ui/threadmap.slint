@@ -143,7 +143,7 @@ export struct MapGridCell {
     badge-tone: MapTone,
 }
 
-/// Implemented in Rust by `tools_frontend_slint::thread_map!`. An app that
+/// Implemented in Rust by `jethac_forge_slint::thread_map!`. An app that
 /// uses `ThreadMap` exports this global and the Map structs from its root file.
 export global MapRuntime {
     pure callback layout(spans: [MapSpan], beats: [MapBeat], shared: [MapSharedScene], column: length, lane: length, left: length, top: length) -> MapLayout;

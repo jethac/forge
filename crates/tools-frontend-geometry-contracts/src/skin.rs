@@ -2,8 +2,8 @@
 //! Order and zero weights are preserved verbatim; nothing is normalized.
 use crate::validation::*;
 use crate::*;
-use tools_frontend_contracts::{DecodeBudget, DecodeLimits};
-use tools_frontend_mesh::skin::{Influence, Skin};
+use jethac_forge_contracts::{DecodeBudget, DecodeLimits};
+use jethac_forge_mesh::skin::{Influence, Skin};
 
 fn admit(skin: &Skin, limits: &DecodeLimits, budget: &mut DecodeBudget) -> Result<(), String> {
     check_table(budget, limits)?;

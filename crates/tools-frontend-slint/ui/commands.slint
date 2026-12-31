@@ -1,6 +1,6 @@
 // The application's action catalogue and menus (CommandPalette.tsx
 // `ActionPresentation`, MenuBar.tsx `MenuDefinition`). The Rust side fills
-// `ShellCommands` from `tools_frontend_slint::Commands`, resolving each menu
+// `ShellCommands` from `jethac_forge_slint::Commands`, resolving each menu
 // item's label, shortcut and enabled state from its action, and runs the
 // action when `invoke` is called.
 
@@ -66,7 +66,7 @@ export global ShellCommands {
     /// A key press, before the focused element sees it. Runs the enabled
     /// action whose shortcut it is and returns true; false leaves the key
     /// alone. Only chords with Ctrl, Alt or Meta, and function keys, can match
-    /// (`tools_frontend_slint::shortcuts`).
+    /// (`jethac_forge_slint::shortcuts`).
     callback shortcut(text: string, control: bool, alt: bool, shift: bool, meta: bool) -> bool;
     /// The shell's context menu (`ShellWindow::show_context_menu`), which
     /// runs its items with the catalogue it was shown from.

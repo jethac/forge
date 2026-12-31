@@ -1,6 +1,6 @@
 # Durable store status
 
-`tools-frontend-store` owns the shared SQLite and immutable-blob authority primitive. It moved from Atelier on 6 September 2026; this is an infrastructure extraction with the existing API and storage behavior preserved. It does not depend on Atelier or define garment models.
+`jethac-forge-store` owns the shared SQLite and immutable-blob authority primitive. It moved from Atelier on 6 September 2026; this is an infrastructure extraction with the existing API and storage behavior preserved. It does not depend on Atelier or define garment models.
 
 The package is `crates/tools-frontend-store`; Rust consumers import `tools_frontend_store`. `Store::open(root)` requires an explicit caller-selected root. `submit`, `lookup`, `snapshot`, `events_after`, `publish_artifact`, and `read_artifact` retain their existing signatures. Callers supply original descriptor/catalog binding, typed semantic identity, and validated opaque FlatBuffer snapshot bytes; internal store metadata does not add a domain serialization schema.
 
@@ -12,9 +12,9 @@ Verification in `B:\tools-frontend-stack` on Windows:
 
 | Command | Result |
 | --- | --- |
-| `cargo test -p tools-frontend-store` | Pass: 14 integration tests, zero failures; includes one subprocess worker entry point and four real child-process invocations |
-| `cargo clippy -p tools-frontend-store --all-targets -- -D warnings` | Pass: zero warnings |
-| `cargo fmt -p tools-frontend-store -- --check` | Pass after rustfmt reordered the renamed test import |
+| `cargo test -p jethac-forge-store` | Pass: 14 integration tests, zero failures; includes one subprocess worker entry point and four real child-process invocations |
+| `cargo clippy -p jethac-forge-store --all-targets -- -D warnings` | Pass: zero warnings |
+| `cargo fmt -p jethac-forge-store -- --check` | Pass after rustfmt reordered the renamed test import |
 
 The fixture suite covers retained replay after newer edits/restart, changed meaning/binding/precondition conflict, stale/domain rejection retention, exact historical bytes, independent connections/processes competing, missing/corrupt source, invalid current pointers, ordered replay after restart, u64 boundaries/overflow, separate artifacts, and rollback after a real SQLite trigger aborts receipt insertion following source/event statements. An orphan blob remains while all authority metadata rolls back.
 

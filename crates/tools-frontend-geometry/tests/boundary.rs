@@ -1,9 +1,9 @@
 use std::f64::consts::{PI, TAU};
-use tools_frontend_geometry::boundary::{
+use jethac_forge_geometry::boundary::{
     CurveLoop, CurveTopologyTolerance, DirectedCurve, tessellate_loop, validate_curve_loop,
     validate_curve_region,
 };
-use tools_frontend_geometry::{Curve, GeometryError, Point2, Winding};
+use jethac_forge_geometry::{Curve, GeometryError, Point2, Winding};
 
 fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y).unwrap()

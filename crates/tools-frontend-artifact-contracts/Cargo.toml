@@ -1,16 +1,16 @@
 [package]
-name = "tools-frontend-artifact-contracts"
+name = "jethac-forge-artifact-contracts"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
 [lib]
-name = "tools_frontend_artifact_contracts"
+name = "jethac_forge_artifact_contracts"
 path = "src/lib.rs"
 
 [dependencies]
-tools-frontend-contracts = { path = "../tools-frontend-contracts" }
-tools-frontend-runtime-contracts = { path = "../tools-frontend-runtime-contracts" }
+jethac-forge-contracts = { path = "../tools-frontend-contracts" }
+jethac-forge-runtime-contracts = { path = "../tools-frontend-runtime-contracts" }
 flatbuffers = { version = "=25.12.19", features = ["serialize"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

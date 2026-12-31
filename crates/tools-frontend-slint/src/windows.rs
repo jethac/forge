@@ -1,6 +1,6 @@
 //! Native windows for one project, after `packages/host` (`session.ts`,
 //! `windowCommands.ts`, `ownerSession.ts`) and the window registry of
-//! `tools-frontend-host-tauri`.
+//! `jethac-forge-host-tauri`.
 //!
 //! Every window of a Slint app lives in one process, so the host is in-process:
 //!

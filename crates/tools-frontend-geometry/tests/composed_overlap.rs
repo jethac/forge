@@ -1,5 +1,5 @@
-use tools_frontend_geometry::curve_ops::{ParameterInterval, composed_overlap_length};
-use tools_frontend_geometry::{Curve, GeometryError, LengthEstimate, Point2};
+use jethac_forge_geometry::curve_ops::{ParameterInterval, composed_overlap_length};
+use jethac_forge_geometry::{Curve, GeometryError, LengthEstimate, Point2};
 
 fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y).unwrap()

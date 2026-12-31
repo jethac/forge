@@ -8,9 +8,9 @@ mod native;
 mod projection_generated;
 mod registry;
 pub use native::{init, init_with, with_owned_panel, HostOptions, HostOwnershipError, WindowHostBinding};
-pub fn host_codec() -> tools_frontend_contracts::Codec<'static> {
+pub fn host_codec() -> jethac_forge_contracts::Codec<'static> {
     static METADATA: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
-    tools_frontend_contracts::Codec {
+    jethac_forge_contracts::Codec {
         metadata: METADATA.get_or_init(|| {
             serde_json::from_str(include_str!(
                 "../../../schemas/host/generated/projection.json"

@@ -1,6 +1,6 @@
 # Implementation and validation status
 
-6 September 2026. The initial reusable library is implemented, independently reviewed within the scopes below, and exercised in Atelier's browser and native desktop. Source lives in the private [GitHub repository](https://github.com/jethac/tools-frontend-stack). Atelier records its consumed revision in its npm/Cargo manifests and lockfiles. Distribution is from GitHub source; no npm registry release is claimed.
+6 September 2026. The initial reusable library is implemented, independently reviewed within the scopes below, and exercised in Atelier's browser and native desktop. Source lives in the private [GitHub repository](https://github.com/jethac/forge). Atelier records its consumed revision in its npm/Cargo manifests and lockfiles. Distribution is from GitHub source; no npm registry release is claimed.
 
 ## Implemented scope and evidence
 

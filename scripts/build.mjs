@@ -32,7 +32,7 @@ await build({
       cssFileName: 'ui/styles',
     },
     rollupOptions: {
-      external: (id) => ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'flatbuffers', 'three'].includes(id) || id.startsWith('three/') || id.startsWith('@jethac/tools-frontend-stack'),
+      external: (id) => ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'flatbuffers', 'three'].includes(id) || id.startsWith('three/') || id.startsWith('@jethac/forge'),
     },
   },
 });

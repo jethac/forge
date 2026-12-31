@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: [
-      { find: /^@jethac\/tools-frontend-stack\/([^/]+)$/, replacement: resolve(root, 'packages/$1/src/index.ts') },
+      { find: /^@jethac\/forge\/([^/]+)$/, replacement: resolve(root, 'packages/$1/src/index.ts') },
     ],
   },
   test: {

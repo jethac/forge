@@ -1,7 +1,7 @@
 // Generated from BFBS; do not edit.
 use crate::*;
 use serde_json::Value;
-use tools_frontend_runtime_contracts::*;
+use jethac_forge_runtime_contracts::*;
 #[allow(non_snake_case)]
 fn parse_ArtifactPayloadReference(v: &Value) -> ArtifactPayloadReferenceT { let mut result = ArtifactPayloadReferenceT::default();
 if let Some(value) = v.get("artifact").filter(|v| !v.is_null()) { result.artifact = Box::new(parse_ArtifactDescriptor(value)); }

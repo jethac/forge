@@ -1,7 +1,7 @@
 use sha2::{Digest, Sha256};
 use std::io::{self, Read, Write};
 use std::sync::{Arc, Mutex, mpsc};
-use tools_frontend_store::*;
+use jethac_forge_store::*;
 
 struct PatternReader {
     remaining: u64,

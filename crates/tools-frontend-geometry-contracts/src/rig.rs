@@ -2,8 +2,8 @@
 //! Joint parents admit arbitrary input order; the graph must be acyclic.
 use crate::validation::*;
 use crate::*;
-use tools_frontend_contracts::{DecodeBudget, DecodeLimits};
-use tools_frontend_mesh::skin::Rig;
+use jethac_forge_contracts::{DecodeBudget, DecodeLimits};
+use jethac_forge_mesh::skin::Rig;
 
 fn admit(rig: &Rig, limits: &DecodeLimits, budget: &mut DecodeBudget) -> Result<(), String> {
     check_table(budget, limits)?;
@@ -112,7 +112,7 @@ pub fn from_data(data: &RigDataT, limits: &DecodeLimits) -> Result<Rig, String> 
         matrix_admit(&j.rest_local.values, "rest_local")?;
         let mut rest_local = [0.0f64; 16];
         rest_local.copy_from_slice(&j.rest_local.values);
-        joints.push(tools_frontend_mesh::skin::Joint {
+        joints.push(jethac_forge_mesh::skin::Joint {
             id: j.id.clone(),
             parent: j.parent.as_ref().map(|p| p.value),
             rest_local,

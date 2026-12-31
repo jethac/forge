@@ -1,4 +1,4 @@
-# jethaForge landing page
+# Forge landing page
 
 The public marketing site is intentionally static and dependency-free.
 

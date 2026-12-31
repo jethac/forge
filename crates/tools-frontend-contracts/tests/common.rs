@@ -1,5 +1,5 @@
 use serde_json::json;
-use tools_frontend_contracts::common_codec;
+use jethac_forge_contracts::common_codec;
 #[test]
 fn common_bulk_codec_is_independent_of_any_application() {
     let codec = common_codec();

@@ -2,9 +2,9 @@
 // 50k-row segment grid with a target editor on the right. See
 // docs/slint-text-tools.md for what it measures.
 import { ListView } from "std-widgets.slint";
-import { Theme, WorkspaceShell, Label, Announcement, EditorMark, MenuEntry, ProseEditor, MarkedText, TagChip, StatusBadge, SegmentStatus, ShellCommands } from "@jethaforge";
+import { Theme, WorkspaceShell, Label, Announcement, EditorMark, MenuEntry, ProseEditor, MarkedText, TagChip, StatusBadge, SegmentStatus, ShellCommands } from "@forge";
 // The globals and structs the Rust side drives.
-export { Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame, SegmentStatus, EditorMark, MarkStyle } from "@jethaforge";
+export { Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame, SegmentStatus, EditorMark, MarkStyle } from "@forge";
 
 export struct SegmentRow {
     id: int,

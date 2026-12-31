@@ -1,8 +1,8 @@
 //! Shared record-level conversions and the representation-admission helpers.
 //! These move numbers verbatim; they never claim a numeric qualification.
 use crate::*;
-use tools_frontend_contracts::{DecodeBudget, DecodeLimits};
-use tools_frontend_mesh::{Check as EngineCheck, Mat4, MeshProfile, MeshValidation, Vec3};
+use jethac_forge_contracts::{DecodeBudget, DecodeLimits};
+use jethac_forge_mesh::{Check as EngineCheck, Mat4, MeshProfile, MeshValidation, Vec3};
 
 /// Elements per emitted vector; mirrors the shared verifier ceiling.
 pub(crate) const MAX_ELEMENTS: usize = 1_000_000;

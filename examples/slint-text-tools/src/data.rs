@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use tools_frontend_slint::marks::{Mark, MarkKind};
+use jethac_forge_slint::marks::{Mark, MarkKind};
 
 pub struct Rng(u64);
 

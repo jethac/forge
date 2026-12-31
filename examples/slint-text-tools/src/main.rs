@@ -26,13 +26,13 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use slint::{ComponentHandle, Model, ModelNotify, ModelRc, ModelTracker, SharedString, VecModel};
-use tools_frontend_slint::marks::{self, Mark, MarkColors, MarkKind};
-use tools_frontend_slint::spell::{SpellAction, SpellSession};
-use tools_frontend_slint::toasts::ToastManager;
-use tools_frontend_slint::{Action, Commands, Menu, MenuItem, ShellWindow, ThemeName};
+use jethac_forge_slint::marks::{self, Mark, MarkColors, MarkKind};
+use jethac_forge_slint::spell::{SpellAction, SpellSession};
+use jethac_forge_slint::toasts::ToastManager;
+use jethac_forge_slint::{Action, Commands, Menu, MenuItem, ShellWindow, ThemeName};
 
 slint::include_modules!();
-tools_frontend_slint::shell_window!(AppWindow);
+jethac_forge_slint::shell_window!(AppWindow);
 
 pub struct Options {
     pub dark: bool,
@@ -237,7 +237,7 @@ impl App {
             None => data::find_marks(text),
         };
         self.window
-            .set_scene_decorations(tools_frontend_slint::editor_marks!(&found));
+            .set_scene_decorations(jethac_forge_slint::editor_marks!(&found));
         *self.scene_marks.borrow_mut() = found;
         self.last_mark_time.set(started.elapsed());
     }
@@ -261,7 +261,7 @@ impl App {
             _ => Vec::new(),
         };
         self.window
-            .set_scene_context_items(tools_frontend_slint::spell_menu!(&items));
+            .set_scene_context_items(jethac_forge_slint::spell_menu!(&items));
         *self.spell_range.borrow_mut() = range;
     }
 
@@ -284,7 +284,7 @@ impl App {
 
     fn remark_target(&self, text: &str) {
         self.window
-            .set_target_decorations(tools_frontend_slint::editor_marks!(&data::find_marks(text)));
+            .set_target_decorations(jethac_forge_slint::editor_marks!(&data::find_marks(text)));
     }
 
     fn load_target(&self, index: usize) {
@@ -532,7 +532,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let window = AppWindow::new()?;
     window.install_runtime();
-    let toasts = tools_frontend_slint::install_toasts(&window);
+    let toasts = jethac_forge_slint::install_toasts(&window);
     let colors = MarkColors::from(
         if options.dark {
             ThemeName::Dark

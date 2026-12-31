@@ -18,4 +18,4 @@ Export a reusable `Viewport2D` with world-to-screen transforms, pan/zoom about c
 
 Write meaningful tests first for coordinate round trips and zoom-about-cursor invariance, fit bounds/aspect, picking with stable revision/entity, malformed mesh rejection, selection/resource update behavior and disposal. Exercise actual 3D renderer in browser when feasible; Node tests must not claim GPU rendering. Root will add a real Atelier consumer and browser integration. Document component props/controller methods and which behavior was actually verified.
 
-Keep reusable files focused. Do not import Atelier models or the UI shell. React/Three dependencies should remain explicit peer/runtime dependencies; root handles package exports under `@jethac/tools-frontend-stack/viewports`.
+Keep reusable files focused. Do not import Atelier models or the UI shell. React/Three dependencies should remain explicit peer/runtime dependencies; root handles package exports under `@jethac/forge/viewports`.

@@ -1,9 +1,9 @@
 //! End-to-end engine round trip and skinning parity against
 //! `evaluate_skin_in_space_counted` on a two-joint analytic fixture.
-use tools_frontend_contracts::{DecodeBudget, DecodeLimits};
-use tools_frontend_geometry_contracts as geom;
-use tools_frontend_mesh::skin::{evaluate_skin_in_space_counted, Influence, Joint, Pose, Rig, Skin, SkinSpace};
-use tools_frontend_mesh::{Mat4, Mesh, MeshProfile};
+use jethac_forge_contracts::{DecodeBudget, DecodeLimits};
+use jethac_forge_geometry_contracts as geom;
+use jethac_forge_mesh::skin::{evaluate_skin_in_space_counted, Influence, Joint, Pose, Rig, Skin, SkinSpace};
+use jethac_forge_mesh::{Mat4, Mesh, MeshProfile};
 
 fn limits() -> DecodeLimits {
     DecodeLimits::default()
@@ -163,7 +163,7 @@ fn decoded_artifacts_evaluate_identically() {
 
 #[test]
 fn validation_record_maps_checks_by_name() {
-    use tools_frontend_mesh::{Check, MeshError, MeshValidation};
+    use jethac_forge_mesh::{Check, MeshError, MeshValidation};
     let report = MeshValidation {
         finite: Check::Pass,
         nondegenerate: Check::NotChecked,
@@ -193,7 +193,7 @@ fn validation_record_maps_checks_by_name() {
 
 #[test]
 fn profile_round_trip_preserves_scalars() {
-    use tools_frontend_mesh::MeshProfile;
+    use jethac_forge_mesh::MeshProfile;
     let p = MeshProfile {
         position_tolerance: -0.0,
         relative_tolerance: 1e-300,

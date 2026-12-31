@@ -1,5 +1,5 @@
-use tools_frontend_geometry::Tolerance;
-use tools_frontend_geometry::correspondence::{ArcKnot, MonotoneArcMap};
+use jethac_forge_geometry::Tolerance;
+use jethac_forge_geometry::correspondence::{ArcKnot, MonotoneArcMap};
 
 fn tolerance() -> Tolerance {
     Tolerance::new(1e-10, 1e-12, 32).unwrap()

@@ -13,12 +13,12 @@ The existing-app findings come from source inspection on 6 September 2026. Their
 
 ## Pin the dependency
 
-The source repository is [jethac/tools-frontend-stack](https://github.com/jethac/tools-frontend-stack). GitHub publication and Atelier's final dependency pin are tracked in [status](status.md). Replace `FULL_COMMIT_SHA` below with the same reviewed 40-character commit in both ecosystems; it is a placeholder, not a published release identifier.
+The source repository is [jethac/forge](https://github.com/jethac/forge). GitHub publication and Atelier's final dependency pin are tracked in [status](status.md). Replace `FULL_COMMIT_SHA` below with the same reviewed 40-character commit in both ecosystems; it is a placeholder, not a published release identifier.
 
 ```json
 {
   "dependencies": {
-    "@jethac/tools-frontend-stack": "git+https://github.com/jethac/tools-frontend-stack.git#FULL_COMMIT_SHA",
+    "@jethac/forge": "git+https://github.com/jethac/forge.git#FULL_COMMIT_SHA",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   }
@@ -27,10 +27,10 @@ The source repository is [jethac/tools-frontend-stack](https://github.com/jethac
 
 ```toml
 [dependencies]
-tools-frontend-contracts = { git = "https://github.com/jethac/tools-frontend-stack.git", rev = "FULL_COMMIT_SHA" }
-tools-frontend-host-tauri = { git = "https://github.com/jethac/tools-frontend-stack.git", rev = "FULL_COMMIT_SHA" }
-tools-frontend-geometry = { git = "https://github.com/jethac/tools-frontend-stack.git", rev = "FULL_COMMIT_SHA" }
-tools-frontend-store = { git = "https://github.com/jethac/tools-frontend-stack.git", rev = "FULL_COMMIT_SHA" }
+jethac-forge-contracts = { git = "https://github.com/jethac/forge.git", rev = "FULL_COMMIT_SHA" }
+jethac-forge-host-tauri = { git = "https://github.com/jethac/forge.git", rev = "FULL_COMMIT_SHA" }
+jethac-forge-geometry = { git = "https://github.com/jethac/forge.git", rev = "FULL_COMMIT_SHA" }
+jethac-forge-store = { git = "https://github.com/jethac/forge.git", rev = "FULL_COMMIT_SHA" }
 ```
 
 Include only the crates the app needs. Commit the consumer's npm and Cargo lockfiles. Git access must already permit reading the repository. The npm Git dependency runs `prepare` to build its ESM/declaration outputs, using the package's Node tooling baseline. A local `file:` dependency is useful during coordinated changes; verify a pinned installed dependency before release.
@@ -38,8 +38,8 @@ Include only the crates the app needs. Commit the consumer's npm and Cargo lockf
 ## Register the workbench
 
 ```tsx
-import { WorkspaceShell } from '@jethac/tools-frontend-stack/ui';
-import '@jethac/tools-frontend-stack/ui/styles.css';
+import { WorkspaceShell } from '@jethac/forge/ui';
+import '@jethac/forge/ui/styles.css';
 
 <WorkspaceShell
   title="My application"
@@ -81,7 +81,7 @@ Create the frontend session using the same application entrypoint in every windo
 
 ```ts
 import { invoke } from '@tauri-apps/api/core';
-import { createTauriWindowHost } from '@jethac/tools-frontend-stack/host';
+import { createTauriWindowHost } from '@jethac/forge/host';
 
 const host = await createTauriWindowHost({
   invoke,
@@ -121,13 +121,13 @@ The shared Rust store receives an explicit storage root, validated opaque snapsh
 
 ## Additional engine resources
 
-The garment-kernel increment adds `/runtime-contracts`, `/runtime-contracts/metadata` and `/runtime-contracts/python`. The JavaScript entry exports `runtimeCodec` and `createRuntimeCodec`; Rust uses `tools-frontend-runtime-contracts::runtime_codec`. The metadata and Python exports resolve to files. Add the containing `packages/workers/python` directory and the existing `packages/contracts/python` directory to the worker's Python import path. The Python facade is `tools_frontend_worker.generated.codec.runtime_codec`. Use its bounded codec before dispatching untrusted runtime bytes; generated accessors alone are not an admission boundary. See [runtime contracts](../schemas/runtime/README.md) for exact descriptor registration and session obligations.
+The garment-kernel increment adds `/runtime-contracts`, `/runtime-contracts/metadata` and `/runtime-contracts/python`. The JavaScript entry exports `runtimeCodec` and `createRuntimeCodec`; Rust uses `jethac-forge-runtime-contracts::runtime_codec`. The metadata and Python exports resolve to files. Add the containing `packages/workers/python` directory and the existing `packages/contracts/python` directory to the worker's Python import path. The Python facade is `tools_frontend_worker.generated.codec.runtime_codec`. Use its bounded codec before dispatching untrusted runtime bytes; generated accessors alone are not an admission boundary. See [runtime contracts](../schemas/runtime/README.md) for exact descriptor registration and session obligations.
 
 `/workers/python` locates the `tools_frontend_worker` SDK entrypoint. Use the same worker/common Python import paths and pinned Python FlatBuffers requirement described above. Register an exact executor binding, generated parameter/result codecs and trusted callback with `WorkerRegistry`, then invoke `raise SystemExit(run(registry))` in the worker process. The SDK supplies bounded binary pipes, input grants, private output candidates, progress and cooperative cancellation. It does not launch or contain workers, verify final output artifacts or commit authoritative job success; those remain host responsibilities. See the [SDK API and verification](implementation/reports/python-worker-sdk.md).
 
 `/documents/python` locates the `tools_frontend_documents` source package. Add its parent directory to the Python import path. Import raster functions from `.raster`, PDF functions from `.pdf` and OCR functions from `.ocr`; these numerical APIs return internal Python records. An application's worker adapter converts those results through its FlatBuffers contract. `/documents/runtime-manifest` records Python package versions and the pinned Windows OCR acquisition inventory; `/documents/bootstrap` resolves the acquisition script. Native runtime packaging and a fully locked Python environment remain separate integration tasks. Follow the actual acquisition and verification commands in the [document report](implementation/reports/documents.md).
 
-Rust consumers may additionally select `tools-frontend-mesh` and `tools-frontend-runtime-contracts` at the same Git revision as their other shared crates. Mesh transforms and validation expose counted variants so sequential consumers can subtract actual work from one total budget. Use validation reports to determine supported operations: open meshes can be inspected, while unchecked self-intersections do not establish collision-interior validity. Offset findings likewise require resolution before an application accepts a valid derived boundary.
+Rust consumers may additionally select `jethac-forge-mesh` and `jethac-forge-runtime-contracts` at the same Git revision as their other shared crates. Mesh transforms and validation expose counted variants so sequential consumers can subtract actual work from one total budget. Use validation reports to determine supported operations: open meshes can be inspected, while unchecked self-intersections do not establish collision-interior validity. Offset findings likewise require resolution before an application accepts a valid derived boundary.
 
 The Store's job API persists admission and attempt state, but applications still need a supervisor and runtime adapter. Match `ReceiptStatus::Accepted` explicitly, retain its original receipt bytes, and query the job for current status. Hold the documented OS host lock before opening an execution epoch; a database fence does not prove process-tree cleanup. Artifact IDs/namespace authorization and output publication require their owning adapter. These interfaces are documented in the [runtime store report](implementation/reports/runtime-store.md).
 

@@ -17,8 +17,8 @@ def generate():
         includes=(ROOT / 'schemas',),
         external_namespaces={
             'ToolsFrontend.Runtime.V1': {
-                'export': '@jethac/tools-frontend-stack/runtime-contracts',
-                'rust': 'tools_frontend_runtime_contracts',
+                'export': '@jethac/forge/runtime-contracts',
+                'rust': 'jethac_forge_runtime_contracts',
                 'python': 'tools_frontend_worker.generated',
                 'metadata': str(ROOT / 'schemas/runtime/generated/projection.json'),
             },

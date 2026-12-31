@@ -1,6 +1,6 @@
-# Tools frontend stack
+# Forge
 
-Reusable workbench infrastructure for game-development and authoring tools. Atelier is the first consumer; Housecat, Game QA and Megumi are prospective consumers with separate migration work.
+Reusable workbench infrastructure for game-development and authoring tools. Previously `jethaforge` / `tools-frontend-stack`; see [migration guide](docs/migration-from-jethaforge.md). Atelier is the first consumer; Housecat, Game QA and Megumi are prospective consumers with separate migration work.
 
 The selected frontend is **React 19 + TypeScript**, built with Vite and hosted on desktop by **Tauri 2**. **FlatBuffers is the sole schema and binary serialization system** across TypeScript, Rust and Python. Browser hosting uses the same components with an explicit host adapter. Node runs build/development tooling, not the desktop application runtime.
 
@@ -10,28 +10,28 @@ The library owns everything that is not application-specific: workspace interact
 
 | Entry | Implemented responsibility |
 | --- | --- |
-| `@jethac/tools-frontend-stack/ui` | Workspace shell; docked, tabbed and floating panels; saved layouts; Space maximize/hotbox; Cmd/Ctrl+K palette; menus; settings; toolbars; theme tokens |
-| `@jethac/tools-frontend-stack/ui/styles.css` | Shared component styles; import explicitly |
-| `@jethac/tools-frontend-stack/viewports` | SVG 2D and Three.js 3D viewports, camera controls, picking, selection, resource lifecycle and polygon triangulation |
-| `@jethac/tools-frontend-stack/contracts` | Generated common records and descriptor-driven FlatBuffers/JSON projection |
-| `@jethac/tools-frontend-stack/runtime-contracts` | Generated artifact, job and worker records with bounded Rust/TypeScript/Python facades |
-| `@jethac/tools-frontend-stack/client` | Bounded binary HTTP transport and a namespaced persistent pending-operation journal |
-| `@jethac/tools-frontend-stack/host` | Browser and Tauri window sessions, acknowledged panel transfers, ownership snapshots and return notifications |
-| Rust `tools-frontend-contracts` | Common generated records, validation and descriptor-driven projection |
-| Rust `tools-frontend-host-tauri` | Tauri plugin creating real additional native windows and owning the panel registry |
-| Rust `tools-frontend-slint` | Slint version of the application shell (desktop): the same look as `ui`, generated from its tokens, with docking, native windows and wgpu viewports. Own Cargo workspace; see [its README](crates/tools-frontend-slint/README.md) and the [example app](examples/slint-shell/README.md) |
-| Rust `tools-frontend-geometry` | Finite curves, bounded curve operations, boundary validation, arclength correspondence and qualified offsets |
-| Rust `tools-frontend-mesh` | Surface validation, counted affine/frame operations, stable anchors, BVH queries, plane sections and skinning with explicit bind spaces |
-| Rust `tools-frontend-store` | Idempotent operation receipts, immutable snapshots/history/events, artifact blobs and durable job/attempt transitions |
+| `@jethac/forge/ui` | Workspace shell; docked, tabbed and floating panels; saved layouts; Space maximize/hotbox; Cmd/Ctrl+K palette; menus; settings; toolbars; theme tokens |
+| `@jethac/forge/ui/styles.css` | Shared component styles; import explicitly |
+| `@jethac/forge/viewports` | SVG 2D and Three.js 3D viewports, camera controls, picking, selection, resource lifecycle and polygon triangulation |
+| `@jethac/forge/contracts` | Generated common records and descriptor-driven FlatBuffers/JSON projection |
+| `@jethac/forge/runtime-contracts` | Generated artifact, job and worker records with bounded Rust/TypeScript/Python facades |
+| `@jethac/forge/client` | Bounded binary HTTP transport and a namespaced persistent pending-operation journal |
+| `@jethac/forge/host` | Browser and Tauri window sessions, acknowledged panel transfers, ownership snapshots and return notifications |
+| Rust `jethac-forge-contracts` | Common generated records, validation and descriptor-driven projection |
+| Rust `jethac-forge-host-tauri` | Tauri plugin creating real additional native windows and owning the panel registry |
+| Rust `jethac-forge-slint` | Slint version of the application shell (desktop): the same look as `ui`, generated from its tokens, with docking, native windows and wgpu viewports. Own Cargo workspace; see [its README](crates/tools-frontend-slint/README.md) and the [example app](examples/slint-shell/README.md) |
+| Rust `jethac-forge-geometry` | Finite curves, bounded curve operations, boundary validation, arclength correspondence and qualified offsets |
+| Rust `jethac-forge-mesh` | Surface validation, counted affine/frame operations, stable anchors, BVH queries, plane sections and skinning with explicit bind spaces |
+| Rust `jethac-forge-store` | Idempotent operation receipts, immutable snapshots/history/events, artifact blobs and durable job/attempt transitions |
 | Packaged document resources | Python raster/PDF decoding and OCR, with a pinned Windows Tesseract acquisition manifest |
-| `@jethac/tools-frontend-stack/workers/python` | Python worker SDK entrypoint: bounded FlatBuffer pipes, registered engine callbacks, input grants, candidate outputs, progress and cooperative cancellation |
+| `@jethac/forge/workers/python` | Python worker SDK entrypoint: bounded FlatBuffer pipes, registered engine callbacks, input grants, candidate outputs, progress and cooperative cancellation |
 | Packaged contract resources | Common `.fbs`/metadata, pinned generator, Python bridge/generated accessors and portability fixtures |
 
 ## Compose an application
 
 ```tsx
-import { WorkspaceShell } from '@jethac/tools-frontend-stack/ui';
-import '@jethac/tools-frontend-stack/ui/styles.css';
+import { WorkspaceShell } from '@jethac/forge/ui';
+import '@jethac/forge/ui/styles.css';
 
 export function Workbench() {
   return (

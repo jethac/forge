@@ -1,11 +1,11 @@
 {
-  "name": "@jethac/tools-frontend-stack",
+  "name": "@jethac/forge",
   "version": "0.1.0",
   "description": "Shared workbench UI and FlatBuffers application contracts",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "https://github.com/jethac/tools-frontend-stack.git"
+    "url": "https://github.com/jethac/forge.git"
   },
   "workspaces": [
     "packages/*"

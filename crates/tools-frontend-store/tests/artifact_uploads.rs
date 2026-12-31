@@ -1,6 +1,6 @@
 use rusqlite::Connection;
 use sha2::{Digest, Sha256};
-use tools_frontend_store::*;
+use jethac_forge_store::*;
 fn hash(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()

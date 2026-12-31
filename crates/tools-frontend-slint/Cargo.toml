@@ -1,13 +1,13 @@
 [package]
-name = "tools-frontend-slint"
+name = "jethac-forge-slint"
 version = "0.1.0"
-description = "Slint application shell for splatterfacegames tools: theme, controls, dialogs, menus, docking, native windows and wgpu viewports"
+description = "Slint application shell for Forge desktop tools: theme, controls, dialogs, menus, docking, native windows and wgpu viewports"
 edition = "2024"
 rust-version = "1.96"
 license = "MIT"
 build = "build.rs"
-# Dependents' build scripts read DEP_TOOLS_FRONTEND_SLINT_UI to register the Slint library.
-links = "tools_frontend_slint"
+# Dependents' build scripts read DEP_JETHAC_FORGE_SLINT_UI to register the Slint library.
+links = "jethac_forge_slint"
 include = ["build.rs", "src/**", "ui/**", "tests/**", "LICENSES/**", "README.md"]
 
 # Kept apart from the repository's root workspace: the Slint, Skia and wgpu
@@ -29,7 +29,7 @@ slint = { git = "https://github.com/jethac/slint.git", rev = "c71810beba575bad15
   "unstable-winit-031",
 ] }
 slint-build = { git = "https://github.com/jethac/slint.git", rev = "c71810beba575bad15db040268a73f45c2323c57" }
-tools-frontend-slint = { path = "." }
+jethac-forge-slint = { path = "." }
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

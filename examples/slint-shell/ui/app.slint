@@ -4,9 +4,9 @@ import {
     Theme, WorkspaceShell, DockWorkspace, DockSlot, Panel, Label, Paragraph, Button, ButtonVariant, ControlSize, ButtonGroup, GroupPosition,
     TextField, TextArea, Select, Checkbox, Switch, Toolbar, ToolbarButton, Icons, Modal, ModalMessage, ConfirmModal, AboutDialog,
     DialogButtonKind, Viewport2D, Viewport3D, ShellCommands, ShellRuntime,
-} from "@jethaforge";
+} from "@forge";
 // The globals and structs the Rust side drives.
-export { EditorMark, MarkStyle, Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame } from "@jethaforge";
+export { EditorMark, MarkStyle, Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame } from "@forge";
 
 export component AppWindow inherits WorkspaceShell {
     preferred-width: 1280px;
@@ -155,7 +155,7 @@ export component AppWindow inherits WorkspaceShell {
         open: root.about-open;
         app-name: "Slint shell example";
         version: "0.1.0";
-        description: "The jethaforge application shell in Slint: docking, native windows and wgpu viewports.";
+        description: "The Forge application shell in Slint: docking, native windows and wgpu viewports.";
         close-requested => { root.about-open = false; }
     }
 }

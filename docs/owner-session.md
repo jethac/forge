@@ -1,6 +1,6 @@
 # Editing across native windows
 
-The `@jethac/tools-frontend-stack/host` entry exports optional application
+The `@jethac/forge/host` entry exports optional application
 adapters for the existing `WindowHostSession`. They do not replace the native
 ownership registry or grant authority based on received messages.
 

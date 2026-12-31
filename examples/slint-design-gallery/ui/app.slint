@@ -1,4 +1,4 @@
-// Visual showcase for the jethaforge Slint design system across Dark and Light themes.
+// Visual showcase for the Forge Slint design system across Dark and Light themes.
 import {
     Theme, WorkspaceShell, Label, Paragraph, Icon, Icons, FitScrollArea,
     Button, ButtonVariant, ControlSize, Checkbox, Switch, TextField, Select,
@@ -10,7 +10,7 @@ import {
     DiffRow, InlineDiffKind, InlineDiffSpan, DiffBlock, InlineDiff,
     ThreadMap, ThreadGrid, MapRuntime, MapThread, MapSpan, MapBeat, MapSharedScene,
     MapNote, MapBand, MapSpanStyle, MapBeatKind, MapTone,
-} from "@jethaforge";
+} from "@forge";
 
 export {
     Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction,
@@ -22,7 +22,7 @@ export {
     MapSpanStyle, MapBeatKind, MapTone, BadgeTone, BannerTone, NavItem,
     SegmentedOption, SplitOrientation, KeyListItem, DiffRow, InlineDiffKind,
     InlineDiffSpan,
-} from "@jethaforge";
+} from "@forge";
 
 export component GalleryWindow inherits WorkspaceShell {
     min-width: 1200px;
@@ -37,7 +37,7 @@ export component GalleryWindow inherits WorkspaceShell {
     context-badge-tone: self.current-nav == "kit" ? BadgeTone.accent : BadgeTone.neutral;
     status: [
         Theme.dark ? "Dark theme" : "Light theme",
-        "jethaForge Design System Gallery",
+        "Forge Design System Gallery",
         "1440×900",
     ];
     nav-items: [

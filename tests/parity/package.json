@@ -2,7 +2,7 @@
   "name": "tools-frontend-parity",
   "private": true,
   "type": "module",
-  "description": "Renders packages/ui (Chromium) and tools-frontend-slint (Skia) at the same sizes and compares them. React, Vite and lucide come from the repository root's node_modules.",
+  "description": "Renders packages/ui (Chromium) and jethac-forge-slint (Skia) at the same sizes and compares them. React, Vite and lucide come from the repository root's node_modules.",
   "scripts": {
     "capture": "node capture.mjs",
     "compare": "node compare.mjs"

@@ -1,5 +1,5 @@
 use serde_json::{json, Value};
-use tools_frontend_contracts::releases::v2::{Codec, DecodeBudget, DecodeLimits};
+use jethac_forge_contracts::releases::v2::{Codec, DecodeBudget, DecodeLimits};
 fn unused_encode(_: &str, _: &Value) -> Result<Vec<u8>, String> {
     unreachable!()
 }
@@ -173,7 +173,7 @@ fn table_depth_and_apparent_work_accumulate_across_roots() {
 }
 #[test]
 fn utf8_byte_string_caps_and_detail_override_apply_before_json_allocation() {
-    let common = tools_frontend_contracts::common_codec();
+    let common = jethac_forge_contracts::common_codec();
     let codec = Codec {metadata:common.metadata,encode_raw:common.encode_raw,decode_raw:common.decode_raw};
     let limits = DecodeLimits {
         max_string_bytes: 1024,

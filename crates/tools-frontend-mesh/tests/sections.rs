@@ -1,4 +1,4 @@
-use tools_frontend_mesh::*;
+use jethac_forge_mesh::*;
 
 fn profile() -> MeshProfile {
     MeshProfile {

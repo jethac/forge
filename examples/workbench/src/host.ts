@@ -4,8 +4,8 @@ import {
   createTauriWindowHost,
   type WindowHostOptions,
   type WindowHostSession,
-} from "@jethac/tools-frontend-stack/host";
-import type { DockLayout } from "@jethac/tools-frontend-stack/ui";
+} from "@jethac/forge/host";
+import type { DockLayout } from "@jethac/forge/ui";
 
 export const APP_ID = "example-workbench";
 

@@ -18,7 +18,7 @@ Allow bounded binary window/panel ownership exchange.
 <tr>
 <td>
 
-`tools-frontend-host-tauri:allow-exchange`
+`jethac-forge-host-tauri:allow-exchange`
 
 </td>
 <td>
@@ -31,7 +31,7 @@ Enables the exchange command without any pre-configured scope.
 <tr>
 <td>
 
-`tools-frontend-host-tauri:deny-exchange`
+`jethac-forge-host-tauri:deny-exchange`
 
 </td>
 <td>

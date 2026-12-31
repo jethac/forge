@@ -134,12 +134,12 @@ class ForeignInclude(unittest.TestCase):
                             includes=[ROOT / 'schemas/common'],
                             external_namespaces={'App.Control.V1': {
                                 'metadata': ROOT / 'schemas/generated/projection.json',
-                                'export': '@jethac/tools-frontend-stack/contracts'}})
+                                'export': '@jethac/forge/contracts'}})
             # The including namespace's flatc barrel carries the include alias
             # ('export * as V1 from "./control/v1.js"') and is deleted with every
             # other namespace barrel; the published export lands in bindings.ts.
             bindings = (out / 'ts/bindings.ts').read_text()
-            self.assertIn('export * from "@jethac/tools-frontend-stack/contracts"',
+            self.assertIn('export * from "@jethac/forge/contracts"',
                           bindings)
             for generated in (out / 'ts').rglob('*.ts'):
                 self.assertNotIn('./control/v1', generated.read_text())
@@ -164,10 +164,10 @@ class ArtifactBundle(unittest.TestCase):
                          'ToolsFrontend.Runtime.V1')
         ts = (ROOT / 'packages/artifact-contracts/src/generated/tools-frontend/artifacts/v1/'
               'artifact-payload-reference.ts').read_text()
-        self.assertIn('from "@jethac/tools-frontend-stack/runtime-contracts"', ts)
+        self.assertIn('from "@jethac/forge/runtime-contracts"', ts)
         rust = (ROOT / 'crates/tools-frontend-artifact-contracts/src/generated/'
                 'payload-reference_generated.rs').read_text()
-        self.assertIn('use tools_frontend_runtime_contracts::*;', rust)
+        self.assertIn('use jethac_forge_runtime_contracts::*;', rust)
         python = (ROOT / 'packages/artifact-contracts/python/tools_frontend_artifact_contracts/generated/ToolsFrontend/Artifacts/V1/'
                   'ArtifactPayloadReference.py').read_text()
         self.assertIn('tools_frontend_worker.generated.ToolsFrontend.Runtime.V1.ArtifactDescriptor',

@@ -14,7 +14,7 @@ use std::{
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
-use tools_frontend_runtime_contracts::{ExecutorBindingT, RuntimeCodec, WorkerStartT};
+use jethac_forge_runtime_contracts::{ExecutorBindingT, RuntimeCodec, WorkerStartT};
 
 fn error(code: &'static str, detail: impl Into<String>) -> WorkerError {
     WorkerError::new(code, detail)

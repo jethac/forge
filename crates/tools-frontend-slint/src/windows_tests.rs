@@ -1,5 +1,5 @@
 //! Tests of the window host, after the registry tests of
-//! `tools-frontend-host-tauri` and `windowCommands.test.ts` /
+//! `jethac-forge-host-tauri` and `windowCommands.test.ts` /
 //! `ownerSession.test.ts`.
 
 use std::cell::{Cell, RefCell};

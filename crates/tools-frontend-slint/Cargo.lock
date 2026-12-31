@@ -2207,6 +2207,39 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "jethac-forge-slint"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "encoding_rs",
+ "glam",
+ "i-slint-backend-testing",
+ "i-slint-core",
+ "pollster",
+ "regex",
+ "serde",
+ "serde_json",
+ "slint",
+ "slint-build",
+ "spellbook",
+ "unicode-segmentation",
+ "wgpu 30.0.2",
+ "windows",
+]
+
+[[package]]
+name = "jethac-forge-slint-parity"
+version = "0.1.0"
+dependencies = [
+ "jethac-forge-slint",
+ "png",
+ "serde",
+ "serde_json",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
 name = "jni"
 version = "0.22.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3786,10 +3819,10 @@ dependencies = [
 name = "slint-design-gallery"
 version = "0.1.0"
 dependencies = [
+ "jethac-forge-slint",
  "png",
  "slint",
  "slint-build",
- "tools-frontend-slint",
 ]
 
 [[package]]
@@ -3807,30 +3840,30 @@ name = "slint-shell-example"
 version = "0.1.0"
 dependencies = [
  "glam",
+ "jethac-forge-slint",
  "png",
  "slint",
  "slint-build",
- "tools-frontend-slint",
 ]
 
 [[package]]
 name = "slint-text-tools-spike"
 version = "0.1.0"
 dependencies = [
+ "jethac-forge-slint",
  "png",
  "slint",
  "slint-build",
- "tools-frontend-slint",
 ]
 
 [[package]]
 name = "slint-thread-map"
 version = "0.1.0"
 dependencies = [
+ "jethac-forge-slint",
  "png",
  "slint",
  "slint-build",
- "tools-frontend-slint",
 ]
 
 [[package]]
@@ -4298,39 +4331,6 @@ name = "toml_writer"
 version = "1.2.0+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
-
-[[package]]
-name = "tools-frontend-slint"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "encoding_rs",
- "glam",
- "i-slint-backend-testing",
- "i-slint-core",
- "pollster",
- "regex",
- "serde",
- "serde_json",
- "slint",
- "slint-build",
- "spellbook",
- "unicode-segmentation",
- "wgpu 30.0.2",
- "windows",
-]
-
-[[package]]
-name = "tools-frontend-slint-parity"
-version = "0.1.0"
-dependencies = [
- "png",
- "serde",
- "serde_json",
- "slint",
- "slint-build",
- "tools-frontend-slint",
-]
 
 [[package]]
 name = "tracing"

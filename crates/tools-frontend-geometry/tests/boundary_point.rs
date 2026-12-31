@@ -1,8 +1,8 @@
 use std::f64::consts::TAU;
-use tools_frontend_geometry::boundary::{
+use jethac_forge_geometry::boundary::{
     CurveLoop, CurveTopologyTolerance, DirectedCurve, PointLocation, classify_point_in_region,
 };
-use tools_frontend_geometry::{Curve, GeometryError, Point2};
+use jethac_forge_geometry::{Curve, GeometryError, Point2};
 
 fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y).unwrap()

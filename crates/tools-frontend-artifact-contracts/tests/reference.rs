@@ -1,7 +1,7 @@
 use flatbuffers::FlatBufferBuilder;
-use tools_frontend_artifact_contracts::{artifact_codec, ArtifactPayloadReferenceArgs};
-use tools_frontend_contracts::{DecodeBudget, DecodeLimits, RawPayloadDispatch, RegisteredRawCodec, PayloadBinding};
-use tools_frontend_runtime_contracts::*;
+use jethac_forge_artifact_contracts::{artifact_codec, ArtifactPayloadReferenceArgs};
+use jethac_forge_contracts::{DecodeBudget, DecodeLimits, RawPayloadDispatch, RegisteredRawCodec, PayloadBinding};
+use jethac_forge_runtime_contracts::*;
 
 fn reference_bytes(byte_count: u64) -> Vec<u8> {
     let mut b = FlatBufferBuilder::new();
@@ -60,14 +60,14 @@ fn reference_bytes(byte_count: u64) -> Vec<u8> {
         descriptor: Some(opaque),
         partial: true,
     });
-    let reference = tools_frontend_artifact_contracts::ArtifactPayloadReference::create(&mut b, &ArtifactPayloadReferenceArgs {
+    let reference = jethac_forge_artifact_contracts::ArtifactPayloadReference::create(&mut b, &ArtifactPayloadReferenceArgs {
         artifact: Some(descriptor),
         catalog_revision: Some(catalog),
         kind: Some(kind),
         descriptor_sha256: Some(digest),
         root: Some(root),
     });
-    b.finish(reference, Some(tools_frontend_artifact_contracts::ARTIFACT_PAYLOAD_REFERENCE_IDENTIFIER));
+    b.finish(reference, Some(jethac_forge_artifact_contracts::ARTIFACT_PAYLOAD_REFERENCE_IDENTIFIER));
     b.finished_data().to_vec()
 }
 
@@ -87,7 +87,7 @@ fn verifies_and_reads_complete_descriptor_fields() {
     codec.verify_root("ArtifactPayloadReference", &bytes).unwrap();
     let budget = &mut DecodeBudget::default();
     codec.verify_root_with_budget("ArtifactPayloadReference", &bytes, &DecodeLimits::default(), budget, 0).unwrap();
-    let reference = tools_frontend_artifact_contracts::root_as_artifact_payload_reference(&bytes).unwrap();
+    let reference = jethac_forge_artifact_contracts::root_as_artifact_payload_reference(&bytes).unwrap();
     let artifact = reference.artifact();
     assert_eq!(artifact.blob().byte_count(), 9_007_199_254_740_993);
     assert_eq!(artifact.key().artifact_id(), "fixture-mesh");

@@ -2,8 +2,8 @@
 //! Representation admission only: counts, unique IDs, index ranges, finiteness.
 use crate::validation::*;
 use crate::*;
-use tools_frontend_contracts::{DecodeBudget, DecodeLimits};
-use tools_frontend_mesh::Mesh;
+use jethac_forge_contracts::{DecodeBudget, DecodeLimits};
+use jethac_forge_mesh::Mesh;
 
 fn admit(mesh: &Mesh, positions: bool, limits: &DecodeLimits, budget: &mut DecodeBudget) -> Result<(), String> {
     check_table(budget, limits)?;

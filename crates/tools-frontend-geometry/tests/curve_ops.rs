@@ -1,6 +1,6 @@
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
-use tools_frontend_geometry::curve_ops::*;
-use tools_frontend_geometry::{Curve, GeometryError, Point2};
+use jethac_forge_geometry::curve_ops::*;
+use jethac_forge_geometry::{Curve, GeometryError, Point2};
 
 fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y).unwrap()
@@ -660,7 +660,7 @@ fn correspondence_bound_certifies_arc_split_and_detects_phase_shift() {
 
 #[test]
 fn bounded_length_sum_includes_addition_roundoff_and_checks_inputs() {
-    use tools_frontend_geometry::LengthEstimate;
+    use jethac_forge_geometry::LengthEstimate;
     let values = vec![
         LengthEstimate {
             value: 0.01,

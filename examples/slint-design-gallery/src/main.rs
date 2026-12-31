@@ -1,4 +1,4 @@
-//! Visual showcase of the jethaforge Slint design system (all shared components,
+//! Visual showcase of the Forge Slint design system (all shared components,
 //! icons, tokens, Story Lines ThreadMap & ThreadGrid, and Translator Kit view)
 //! in both Dark and Light themes.
 //!
@@ -11,11 +11,11 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use slint::ComponentHandle;
-use tools_frontend_slint::{ShellWindow, ThemeName};
+use jethac_forge_slint::{ShellWindow, ThemeName};
 
 slint::include_modules!();
-tools_frontend_slint::shell_window!(GalleryWindow);
-tools_frontend_slint::thread_map!(GalleryWindow);
+jethac_forge_slint::shell_window!(GalleryWindow);
+jethac_forge_slint::thread_map!(GalleryWindow);
 
 const DIFF_BEFORE: &str = "The old pilot watched the harbour bell swing twice before dawn.";
 const DIFF_AFTER: &str = "Teodor Hale watched the drowned bell toll twice before low tide.";
@@ -47,13 +47,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ThemeName::Dark
     };
     window.set_theme(theme);
-    window.set_styled_diff(tools_frontend_slint::marks::inline_diff_styled(
+    window.set_styled_diff(jethac_forge_slint::marks::inline_diff_styled(
         DIFF_BEFORE,
         DIFF_AFTER,
         theme.palette(),
     ));
     window.set_styled_diff_transcript(
-        tools_frontend_slint::marks::inline_diff_transcript(DIFF_BEFORE, DIFF_AFTER).into(),
+        jethac_forge_slint::marks::inline_diff_transcript(DIFF_BEFORE, DIFF_AFTER).into(),
     );
     window.set_current_nav(tab.into());
     window.set_popover_open(popover);
@@ -64,7 +64,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         let next = window.theme().toggled();
         window.set_theme(next);
-        window.set_styled_diff(tools_frontend_slint::marks::inline_diff_styled(
+        window.set_styled_diff(jethac_forge_slint::marks::inline_diff_styled(
             DIFF_BEFORE,
             DIFF_AFTER,
             next.palette(),
