@@ -36,8 +36,18 @@ Options:
   directory is a fresh launch.
 - `--guide-mode <mode>`: open `spotlight`, `practice`, `help`, `hub`, `welcome`
   or `checklist`, for screenshots.
+- `--list-states`: print the fixture states, then quit.
+- `--fixture --state <name>`: open one fixture state (`src/fixtures.rs`) in a
+  fresh data directory; not with `--data-dir`. `--fixture` alone opens the first.
 - `--monitors`: print the displays, and where a panel would go on another one.
 - `--bench <frames>`: orbit the 3D viewport and print frame timings.
+
+To write a PNG of every fixture state, in both themes and two sizes, with no
+display or GPU (from `crates/tools-frontend-slint`):
+
+```sh
+cargo run -p slint-shell-example --example capture -- --out target/capture
+```
 
 The tests launch the same app without a display or GPU:
 - `tests/guide_coverage.rs` checks the manifest against the running app's
