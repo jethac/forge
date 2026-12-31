@@ -12,8 +12,8 @@ run while writing this** (the clone was read-only), so each command is copied, n
 before the profile is trusted. Items marked **unverified** could not be confirmed from the repo.
 Paths are relative to the repo root.
 
-**The React side has no guide kit, no fixture mode and no app-level capture.** The Guide Kit is
-Slint only (section 7). Plan to build those three first.
+**The React side has no fixture mode and no app-level capture, and its guide comes from a
+separate package, `@jethac/onboarding`** (section 7). Plan to build the first two, and to wire the third into the shell.
 
 ## Stack
 
@@ -291,30 +291,51 @@ What the library sets (read from source):
 
 ## 7. Guide mechanism
 
-**React has no guide kit.** No `GuideAnchor`, tour, spotlight, checklist, help drawer, hub,
-beacon or `HonestEmptyState` exists in `packages/`. The only onboarding element is the dock's
-one-line hint ("Drag tabs to dock · Space: maximize · Hold Space: menus"), turned off with
-`dockingHints={false}`, dismissal stored as `dockingHintsDismissed` beside the layouts.
+`@jethac/forge` ships no guide components for React: no anchor, tour, spotlight, checklist, help
+drawer, hub or beacon exists in `packages/`, and the Guide Kit in this repo is Slint only. The
+dock's one-line hint ("Drag tabs to dock · Space: maximize · Hold Space: menus", off with
+`dockingHints={false}`) is the only onboarding element.
 
-The Guide Kit is Slint only: engine in `crates/tools-frontend-slint/src/guide/`, components in
-`ui/guide.slint`. `schemas/guide/guide-manifest.schema.json` (JSON Schema 2020-12,
-`schema_version: 1`) is plain JSON and is read only by the Rust crate; no TypeScript types,
-validator or loader for it ship in `@jethac/forge`. A React app may adopt the same manifest
-format (see `stack-profile-slint.md` section 7 for its fields) so one manifest serves both shells, but
-everything that consumes it is the app's to write.
+Use the separate package **`@jethac/onboarding`** (`github.com/jethac/onboarding`, MIT, 0.1.0),
+a React port of the Slint Guide Kit. It reads the same manifest format (`schema_version: 1`,
+schema shipped as `@jethac/onboarding/schema.json`), so one manifest can serve both shells; see
+[stack-profile-slint.md](stack-profile-slint.md) section 7 for the fields. Everything below is from that package's README at
+commit `c048d49` (2026-12-31). None of it was run here, and nothing in either repo shows it
+wired into `WorkspaceShell`, so the Forge-specific rows are **unverified**.
 
-Seams to build the thin kit on:
+```sh
+npm install github:jethac/onboarding     # not on the npm registry; the git install builds itself
+```
 
-| Kit part | Seam in the React library |
-|---|---|
-| Anchor | Nothing built in. Add the app's own attribute (for example `data-guide-anchor="btn-export"`) and read `getBoundingClientRect()`. Dock panels already carry `data-dock-panel="<id>"`; shell controls have the accessible names in section 5 |
-| Action events | Every menu, palette, hotbox and context-menu entry runs `ActionPresentation.onInvoke`. Wrap the catalogue once (`onInvoke: () => { bus.emit(id); return original(); }`) and route buttons through the same catalogue |
-| App events | **Not provided.** An app event bus (`import.completed`) |
-| Reveal a step's panel | `dockCommand` `activate` (no focus change) or `docking.panelActivation` (moves focus) |
-| Step card | **Not provided** (no popover). Layers to respect: palette 20, settings 25, menus 30, `Modal` 1000+, toasts 9999. A card for a step inside a `Modal` must render inside that dialog or the focus trap pulls focus away from it |
-| Empty states | **Not provided.** Four honest kinds are the manifest's `not_configured`, `no_data_yet`, `filtered_empty`, `permission_limited` |
-| Progress | A `PreferenceAdapter` under a separate `appId` (for example `my-app.guide`) so it stays apart from settings |
-| Coverage and tour runner | **Not provided.** Vitest can check anchors exist and events fire; "card never covers its target at the smallest window" needs a real browser |
+React >= 18, no other runtime dependencies. Import `@jethac/onboarding/styles.css`.
+
+| Kit part | `@jethac/onboarding` | With the Forge shell |
+|---|---|---|
+| Setup | `createGuide(manifest, { store: localStorageGuideStore() })`, then `<GuideProvider controller={guide}>` around the app with `<GuideLayer />` inside it (renders every guide surface into `document.body`) | Put the provider inside `ThemeProvider`; pass its `theme` (`'light'`, `'dark'` or `'auto'`) from the same state as the shell's |
+| Anchor | `<GuideAnchor id>` around the control (`display: contents`, measures its children), or `useGuideAnchor(id)` for a ref | Shell-owned controls (palette trigger, settings button, dock tabs) can't be wrapped; reach them by a ref or leave them out of tours (**unverified**) |
+| Panel help | `<GuidePanel id>`; for tabs pass `active` and `onActivate` | Forge's dock owns panels: use `panelHost` on the provider instead, built on `dockCommand` `activate` and `data-dock-panel="<id>"` (**unverified**, no example) |
+| Actions | `useGuideAction(id, handler)` returns the function to call | Wrap each `ActionPresentation.onInvoke` once so menus, palette, hotbox and context menu all report (**unverified**) |
+| App events | `useGuide().recordEvent(id)` when the thing has happened | Same |
+| Modals | `useGuideModal(open)` so the spotlight waits behind the app's own dialog | Forge `Modal` layers at 1000+ and toasts at 9999; set `--ob-z-index` to suit (**unverified**) |
+| Practice | `practiceHook` on the provider: `enterSandbox`, `exitSandboxDiscard`, `isActionBlocked` | Same |
+| Role layouts | `useGuideRoleLayout(layoutId, apply)` | `apply` sends a `dockCommand` |
+| Progress | The store passed to `createGuide`; namespace `onboarding.guide` (not `forge.guide`); without a store it lasts until reload | A store over a `PreferenceAdapter` is the app's to write |
+| Empty states | Text from the manifest's `empty_states` (`no_data_yet`, `filtered_empty`, `not_configured`, `permission_limited`); the component's name is **unverified** | Same |
+| Theming | CSS custom properties under `.ob-root` (`--ob-color-accent`, `--ob-radius-lg`, `--ob-header-height`) | Map them to the `--atelier-*` tokens in section 2, or the guide won't match the shell |
+| Coverage | `checkCoverage(guide.manifest, coverageEnvFromLive(guide, { eventIds, anchorIds }))` in a test after rendering the app; `formatCoverageError` | Run it in the app's Vitest suite |
+| Tour runner | `runTourHeadless` walks a tour without a DOM | Same |
+| No React | `@jethac/onboarding/core`: manifest, state machine, placement, search and coverage with no React or DOM | |
+
+Limits to plan around:
+
+- Its tests run in jsdom with mocked geometry, so "the card never covers its target at the
+  smallest window" is not proven in a real layout. Check tours in a real browser against the
+  fixture build.
+- The manifest is the same strict format as the Slint kit's, so the same gaps apply: no journey
+  id, start state or per-step input on a tour (issue #5).
+- Behaviour that differs from the Slint kit is listed in its README under "Differences from
+  Forge's Guide Kit" (steps whose panel can be brought forward count as mountable; "Mark done"
+  on checklist items with no trigger; anchors in viewport coordinates).
 
 ## 8. Traps
 
@@ -345,8 +366,8 @@ Seams to build the thin kit on:
 
 | Pipeline need | React side of Forge | Build |
 |---|---|---|
-| Guide (tours, checklist, help, topics, beacons) | Nothing | Anchor attribute + event bus + step card + runner; may reuse `schemas/guide/guide-manifest.schema.json` as the format |
-| Honest empty states | No component | An `EmptyState` with the four kinds |
+| Guide (tours, checklist, help, topics, beacons) | Not in `@jethac/forge`; provided by `@jethac/onboarding` | The wiring to the shell: panel host over the dock, action catalogue wrapper, token mapping, preference-backed store |
+| Honest empty states | Not in `@jethac/forge`; text and kinds come from `@jethac/onboarding` | Placement per surface, styled with the shell's tokens |
 | Fixture mode | Nothing | `?fixture=1&state=<name>` + synthetic cast + memory preference adapter |
 | Capture of every state | Component scenarios only (`tests/parity`) | A Playwright script over fixture states x themes x sizes |
 | Real-browser driving, tour runner, card-overlap check | Nothing (jsdom only) | Playwright suite against the fixture build |
