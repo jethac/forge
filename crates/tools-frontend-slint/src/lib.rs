@@ -70,6 +70,9 @@ pub trait ShellWindow: slint::ComponentHandle + 'static {
     /// Shows the shell's context menu at window coordinates (logical pixels).
     fn show_context_menu(&self, commands: &Commands, items: &[MenuItem], x: f32, y: f32);
 
+    /// Tells the window's guide that the host closed the window.
+    fn notify_closed(&self);
+
     /// Open modal layers (Modal, palette, settings).
     fn modal_depth(&self) -> i32;
     /// Fills `ShellToasts`. Use [`install_toasts`] rather than calling it.
@@ -271,6 +274,7 @@ pub fn sync_model<T: Clone + PartialEq + 'static>(
     }
     slint::ModelRc::new(slint::VecModel::from(rows))
 }
+
 /// Implements [`ShellWindow`] for a generated window type. The window's root
 /// `.slint` file must re-export the library: `export * from "@forge";`.
 #[macro_export]
@@ -486,6 +490,21 @@ macro_rules! shell_window {
 
             fn set_commands(&self, commands: ::std::rc::Rc<$crate::Commands>) {
                 use $crate::slint::{ComponentHandle as _, ModelRc, SharedString, VecModel};
+                let (live, blocked, performed) = (self.as_weak(), self.as_weak(), self.as_weak());
+                commands.set_gate($crate::commands::ActionGate {
+                    key: ::std::ptr::from_ref(self.window()) as usize,
+                    live: ::std::rc::Rc::new(move || live.upgrade().is_some()),
+                    blocked: ::std::rc::Rc::new(move |id: &str| {
+                        blocked.upgrade().is_some_and(|window| {
+                            window.global::<ShellCommands>().invoke_blocked(id.into())
+                        })
+                    }),
+                    performed: ::std::rc::Rc::new(move |id: &str| {
+                        if let Some(window) = performed.upgrade() {
+                            window.global::<ShellCommands>().invoke_performed(id.into());
+                        }
+                    }),
+                });
                 fn kind(kind: $crate::commands::MenuKind) -> MenuItemKind {
                     match kind {
                         $crate::commands::MenuKind::Action => MenuItemKind::Action,
@@ -563,9 +582,12 @@ macro_rules! shell_window {
                         return false;
                     };
                     if id == $crate::commands::SETTINGS_ACTION_ID {
-                        if let Some(window) = weak.upgrade() {
-                            window.global::<ShellSettings>().invoke_request_open();
-                        }
+                        shortcuts.guarded(&id, || {
+                            if let Some(window) = weak.upgrade() {
+                                window.global::<ShellSettings>().invoke_request_open();
+                            }
+                            true
+                        });
                         return true;
                     }
                     shortcuts.invoke(&id)
@@ -573,9 +595,12 @@ macro_rules! shell_window {
                 let weak = self.as_weak();
                 global.on_invoke(move |id: SharedString| {
                     if id == $crate::commands::SETTINGS_ACTION_ID {
-                        if let Some(window) = weak.upgrade() {
-                            window.global::<ShellSettings>().invoke_request_open();
-                        }
+                        commands.guarded(&id, || {
+                            if let Some(window) = weak.upgrade() {
+                                window.global::<ShellSettings>().invoke_request_open();
+                            }
+                            true
+                        });
                         return;
                     }
                     commands.invoke(&id);
@@ -614,9 +639,12 @@ macro_rules! shell_window {
                 let weak = self.as_weak();
                 global.on_context_invoke(move |id| {
                     if id == $crate::commands::SETTINGS_ACTION_ID {
-                        if let Some(window) = weak.upgrade() {
-                            window.global::<ShellSettings>().invoke_request_open();
-                        }
+                        catalogue.guarded(&id, || {
+                            if let Some(window) = weak.upgrade() {
+                                window.global::<ShellSettings>().invoke_request_open();
+                            }
+                            true
+                        });
                         return;
                     }
                     catalogue.invoke(&id);
@@ -625,6 +653,11 @@ macro_rules! shell_window {
                 global.set_context_x(x);
                 global.set_context_y(y);
                 global.set_context_serial(global.get_context_serial() + 1);
+            }
+
+            fn notify_closed(&self) {
+                $crate::slint::ComponentHandle::global::<ShellCommands>(self)
+                    .invoke_window_closed();
             }
 
             fn modal_depth(&self) -> i32 {
@@ -1008,11 +1041,13 @@ pub trait GuideWindow: slint::ComponentHandle + 'static {
     /// Publishes a [`guide::GuideView`] snapshot into `ShellGuide`.
     fn publish_guide(&self, view: &guide::GuideView);
     /// Subscribes to `ShellGuide.event(kind, arg)`.
-    fn on_guide_event(&self, handler: Box<dyn Fn(&str, &str)>);
-    /// Subscribes to `ShellGuide.anchor-reported(...)`.
-    fn on_anchor_reported(&self, handler: Box<dyn Fn(guide::AnchorRect)>);
-    /// Subscribes to `ShellGuide.anchor-unmounted(anchor-id, window-id)`.
-    fn on_anchor_unmounted(&self, handler: Box<dyn Fn(&str, &str)>);
+    /// Routes everything the window reports (events, anchors, its size,
+    /// actions it runs, its closing) to `controller`.
+    fn connect_guide(&self, window_id: &str, controller: &guide::GuideController);
+    /// Runs an action through the window's command catalogue.
+    fn run_guide_action(&self, action_id: &str);
+    /// Asks the window's mounted anchors to report again.
+    fn refresh_guide_anchors(&self, serial: i32);
 }
 
 struct WindowGuideSink<W: GuideWindow> {
@@ -1025,51 +1060,67 @@ impl<W: GuideWindow> guide::GuideSink for WindowGuideSink<W> {
             window.publish_guide(view);
         }
     }
+    fn run_action(&self, action_id: &str) -> bool {
+        self.window
+            .upgrade()
+            .map(|window| window.run_guide_action(action_id))
+            .is_some()
+    }
+    fn refresh_anchors(&self, serial: i32) -> bool {
+        self.window
+            .upgrade()
+            .map(|window| window.refresh_guide_anchors(serial))
+            .is_some()
+    }
 }
 
-/// Connects a [`guide::GuideController`] to a window implementing [`GuideWindow`].
+/// Creates the guide of an application and connects its first window. The
+/// window's own command catalogue, panels, size and anchors feed the guide:
+///
+/// - every action run from a menu, the palette, a shortcut, a context menu,
+///   `ShellCommands.invoke` or `Commands::invoke` advances tours and completes
+///   checklist items, and is stopped while practice mode blocks it;
+/// - the panel in use decides what `?` describes;
+/// - the window's real size decides where the tour card goes.
+///
+/// Also call [`GuideController::attach_dock`](guide::GuideController::attach_dock)
+/// for a docking workspace, and
+/// [`record_event`](guide::GuideController::record_event) when something the
+/// manifest waits for has happened.
 pub fn install_guide<W: GuideWindow>(
     window: &W,
     window_id: &str,
     manifest: guide::GuideManifest,
     store: Option<std::sync::Arc<dyn preferences::PreferenceStore>>,
 ) -> guide::GuideController {
-    let sink = WindowGuideSink {
-        window: window.as_weak(),
-    };
     let controller = match store {
-        Some(store) => guide::GuideController::with_store(manifest, store, sink),
-        None => guide::GuideController::new(manifest, sink),
+        Some(store) => guide::GuideController::with_store(manifest, store, guide::NoopGuideSink),
+        None => guide::GuideController::new(manifest, guide::NoopGuideSink),
     };
     controller.set_default_window_id(window_id);
     attach_guide_window(window, window_id, &controller);
     controller
 }
 
-/// Attaches an additional native window (multi-window apps) to a shared [`guide::GuideController`].
+/// Connects another native window to a [`guide::GuideController`]. The window
+/// disconnects itself when its host closes it ([`ShellWindow::notify_closed`]).
 pub fn attach_guide_window<W: GuideWindow>(
     window: &W,
     window_id: &str,
     controller: &guide::GuideController,
 ) {
+    window.connect_guide(window_id, controller);
+    controller.attach_window(
+        window_id,
+        WindowGuideSink {
+            window: window.as_weak(),
+        },
+    );
     window.configure_guide(window_id);
-    let ev = controller.clone();
-    window.on_guide_event(Box::new(move |kind, arg| {
-        ev.handle_event(kind, arg);
-    }));
-    let rep = controller.clone();
-    window.on_anchor_reported(Box::new(move |rect| {
-        rep.report_anchor(rect);
-    }));
-    let unm = controller.clone();
-    window.on_anchor_unmounted(Box::new(move |anchor_id, wid| {
-        unm.unmount_anchor(wid, anchor_id);
-    }));
-    window.publish_guide(&controller.view());
 }
 
 /// Implements [`GuideWindow`] for a generated window type whose root `.slint`
-/// re-exports `@forge` (`export * from "@forge";`).
+/// re-exports `ShellGuide` and the `Guide*` structs and enums from `@forge`.
 #[macro_export]
 macro_rules! guide_window {
     ($window:ty) => {
@@ -1087,6 +1138,7 @@ macro_rules! guide_window {
                 global.set_locale(view.locale.as_str().into());
                 global.set_active_panel_id(view.active_panel_id.as_str().into());
                 global.set_active_role_id(view.active_role_id.as_str().into());
+                global.set_active_role_label(view.active_role_label.as_str().into());
                 global.set_practice_active(view.practice_active);
                 global.set_practice_banner(view.practice_banner.as_str().into());
                 global.set_show_everything(view.show_everything);
@@ -1242,21 +1294,22 @@ macro_rules! guide_window {
                 });
             }
 
-            fn on_guide_event(&self, handler: ::std::boxed::Box<dyn Fn(&str, &str)>) {
-                use $crate::slint::ComponentHandle as _;
-                let global = self.global::<ShellGuide>();
-                global.on_event(move |kind, arg| handler(&kind, &arg));
-            }
-
-            fn on_anchor_reported(
+            fn connect_guide(
                 &self,
-                handler: ::std::boxed::Box<dyn Fn($crate::guide::AnchorRect)>,
+                window_id: &str,
+                controller: &$crate::guide::GuideController,
             ) {
                 use $crate::slint::ComponentHandle as _;
                 let global = self.global::<ShellGuide>();
+                let window_id: ::std::rc::Rc<str> = window_id.into();
+                let (guide, id) = (controller.clone(), window_id.clone());
+                global.on_event(move |kind, arg| {
+                    guide.handle_window_event(&id, &kind, &arg);
+                });
+                let guide = controller.clone();
                 global.on_anchor_reported(
                     move |anchor_id, window_id, x, y, w, h, visible, named, label| {
-                        handler($crate::guide::AnchorRect {
+                        guide.report_anchor($crate::guide::AnchorRect {
                             anchor_id: anchor_id.into(),
                             window_id: window_id.into(),
                             x,
@@ -1269,14 +1322,63 @@ macro_rules! guide_window {
                         });
                     },
                 );
+                let guide = controller.clone();
+                global.on_anchor_unmounted(move |anchor_id, window_id| {
+                    guide.unmount_anchor(&window_id, &anchor_id);
+                });
+                let (guide, id) = (controller.clone(), window_id.clone());
+                global.on_window_resized(move |width, height| {
+                    guide.set_window_size(&id, width, height);
+                });
+                let guide = controller.clone();
+                global.on_card_measured(move |width, height| guide.set_card_size(width, height));
+                let guide = controller.clone();
+                global.on_empty_state(move |kind, panel_id, _locale| {
+                    let kind = match kind {
+                        GuideEmptyKind::NotConfigured => {
+                            $crate::guide::EmptyStateKind::NotConfigured
+                        }
+                        GuideEmptyKind::NoDataYet => $crate::guide::EmptyStateKind::NoDataYet,
+                        GuideEmptyKind::FilteredEmpty => {
+                            $crate::guide::EmptyStateKind::FilteredEmpty
+                        }
+                        GuideEmptyKind::PermissionLimited => {
+                            $crate::guide::EmptyStateKind::PermissionLimited
+                        }
+                    };
+                    let view = guide.empty_state_view(
+                        kind,
+                        (!panel_id.is_empty()).then_some(panel_id.as_str()),
+                    );
+                    GuideEmptyStateView {
+                        title: view.title.into(),
+                        description: view.description.into(),
+                        primary_label: view.primary_label.into(),
+                        primary_action_id: view.primary_action_id.into(),
+                        secondary_label: view.secondary_label.into(),
+                        secondary_action_id: view.secondary_action_id.into(),
+                        topic_id: view.guide_topic_id.into(),
+                    }
+                });
+                let commands = self.global::<ShellCommands>();
+                let guide = controller.clone();
+                commands.on_blocked(move |id| guide.block_action(&id));
+                let (guide, id) = (controller.clone(), window_id.clone());
+                commands.on_performed(move |action| {
+                    guide.handle_window_event(&id, "record-action", &action);
+                });
+                let (guide, id) = (controller.clone(), window_id);
+                commands.on_window_closed(move || guide.detach_window(&id));
             }
 
-            fn on_anchor_unmounted(&self, handler: ::std::boxed::Box<dyn Fn(&str, &str)>) {
+            fn run_guide_action(&self, action_id: &str) {
                 use $crate::slint::ComponentHandle as _;
-                let global = self.global::<ShellGuide>();
-                global.on_anchor_unmounted(move |anchor_id, window_id| {
-                    handler(&anchor_id, &window_id);
-                });
+                self.global::<ShellCommands>().invoke_invoke(action_id.into());
+            }
+
+            fn refresh_guide_anchors(&self, serial: i32) {
+                use $crate::slint::ComponentHandle as _;
+                self.global::<ShellGuide>().set_anchor_serial(serial);
             }
         }
     };

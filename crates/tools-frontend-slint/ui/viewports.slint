@@ -4,6 +4,7 @@
 // the React overlays (Fit all, the help line, the error banner) and report
 // input back.
 import { Theme } from "theme/theme.slint";
+import { ShellRuntime } from "runtime.slint";
 import { Label, Paragraph } from "text.slint";
 import { FocusRing, ButtonFocus } from "primitives.slint";
 
@@ -118,6 +119,7 @@ component ViewportSurface inherits Rectangle {
             root.held-modifiers = root.modifiers(event);
             if (event.kind == PointerEventKind.down) {
                 keys.focus();
+                ShellRuntime.content-presses += 1;
                 ShellViewports.pointer(root.viewport-id, 0, root.button(event), self.mouse-x / 1px, self.mouse-y / 1px, root.modifiers(event));
             } else if (event.kind == PointerEventKind.up) {
                 ShellViewports.pointer(root.viewport-id, 2, root.button(event), self.mouse-x / 1px, self.mouse-y / 1px, root.modifiers(event));

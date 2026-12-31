@@ -180,6 +180,14 @@ export component DockSlot inherits Rectangle {
         ShellDock.event("panel-hovered", root.panel-id, (root.view.x + x) / 1px, (root.view.y + y) / 1px);
     }
 
+    /// The guide's `?` help describes the panel in use.
+    function note-use(id: string) {
+        if (ShellGuide.available) { ShellGuide.event("set-active-panel", id); }
+    }
+    // A press the content took, such as orbiting a viewport.
+    private property <int> content-presses: ShellRuntime.content-presses;
+    changed content-presses => { if (panel-area.has-hover) { root.note-use(root.panel-id); } }
+
     x: self.view.x;
     y: self.view.y;
     width: self.view.width;
@@ -200,13 +208,25 @@ export component DockSlot inherits Rectangle {
 
     // `article tabindex=0`: focusable, and focus makes it the Space target.
     panel-focus := FocusScope {
-        focus-gained => { ShellDock.event("panel-focused", root.panel-id, 0, 0); }
+        focus-gained => {
+            ShellDock.event("panel-focused", root.panel-id, 0, 0);
+            root.note-use(root.panel-id);
+        }
     }
-    // Pointer anywhere the content doesn't take it.
-    TouchArea {
+    // Pointer anywhere the content doesn't take it. The content is inside, so
+    // hovering it counts as hovering the panel.
+    panel-area := TouchArea {
+        // Resting over a panel, not crossing it on the way somewhere else,
+        // makes it the one `?` describes. Only a press or focus is a visit.
+        Timer {
+            interval: 300ms;
+            running: panel-area.has-hover && ShellGuide.available && ShellGuide.active-panel-id != root.panel-id
+                && ShellRuntime.modal-depth == 0;
+            triggered => { ShellGuide.event("hover-panel", root.panel-id); }
+        }
+        pointer-event(event) => { if (event.kind == PointerEventKind.down) { root.note-use(root.panel-id); } }
         moved => { root.note-pointer(self.mouse-x, self.mouse-y); }
         changed has-hover => { if (self.has-hover) { root.note-pointer(self.mouse-x, self.mouse-y); } }
-    }
     VerticalLayout {
         padding: 1px;
         header := Rectangle {
@@ -218,6 +238,7 @@ export component DockSlot inherits Rectangle {
                 mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
                 pointer-event(event) => {
                     if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                        root.note-use(root.panel-id);
                         ShellDock.event("header-pressed", root.panel-id, (root.view.x + self.mouse-x) / 1px, (root.view.y + self.mouse-y) / 1px);
                     } else if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
                         ShellDock.event("pointer-released", root.panel-id, (root.view.x + self.mouse-x) / 1px, (root.view.y + self.mouse-y) / 1px);
@@ -265,7 +286,7 @@ export component DockSlot inherits Rectangle {
                                 }
                             }
                             moved => { ShellDock.event("pointer-moved", tab.id, (root.view.x + tab-button.x + self.mouse-x) / 1px, (root.view.y + self.mouse-y) / 1px); }
-                            clicked => { ShellDock.event("tab-clicked", tab.id, 0, 0); }
+                            clicked => { ShellDock.event("tab-clicked", tab.id, 0, 0); root.note-use(tab.id); }
                         }
                         // border-right and the selected tab's 2px accent underline.
                         Rectangle { x: parent.width - 1px; width: 1px; background: Theme.color.border; }
@@ -343,6 +364,7 @@ export component DockSlot inherits Rectangle {
             }
         }
     }
+    }
     // `.atelier-dock-float-resize`: a 15px accent hatch in the corner.
     if root.view.floating && !ShellDock.maximized: Rectangle {
         x: parent.width - 15px;
@@ -411,7 +433,10 @@ export component DockWorkspace inherits Rectangle {
                     DockButton {
                         text: ShellDock.selected-layout != "" ? "Layouts · " + ShellDock.selected-layout : "Layouts";
                         accessible-expanded: ShellDock.layouts-open;
-                        clicked => { ShellDock.event("toggle-layouts", "", 0, 0); }
+                        clicked => {
+                            if (!ShellDock.layouts-open && ShellGuide.available) { ShellGuide.event("record-event", "shell.layouts_opened"); }
+                            ShellDock.event("toggle-layouts", "", 0, 0);
+                        }
                     }
                 }
                 if ShellDock.hint != "" && !ShellGuide.available: HorizontalLayout {

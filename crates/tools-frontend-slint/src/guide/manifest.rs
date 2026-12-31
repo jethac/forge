@@ -319,6 +319,8 @@ pub struct TourSpec {
     pub role_ids: Vec<String>,
     pub title: LocalizedText,
     pub description: LocalizedText,
+    /// Runs the lesson in practice mode however it is started: the app's
+    /// `PracticeHook` blocks real jobs and everything changed is restored.
     #[serde(default)]
     pub practice_allowed: bool,
     pub steps: Vec<TourStepSpec>,
@@ -480,6 +482,34 @@ impl GuideManifest {
     /// Looks up a beacon by ID.
     pub fn beacon(&self, id: &str) -> Option<&BeaconSpec> {
         self.beacons.iter().find(|b| b.id == id)
+    }
+
+    /// Every event the manifest waits for, with where it is named.
+    pub fn event_references(&self) -> Vec<(String, &str)> {
+        let mut out = Vec::new();
+        for item in &self.checklist {
+            if let Some(event) = &item.complete_on_event {
+                out.push((format!("checklist '{}'", item.id), event.as_str()));
+            }
+        }
+        for tour in &self.tours {
+            for step in &tour.steps {
+                for event in [&step.advance_on_event, &step.expected_event].into_iter().flatten() {
+                    out.push((format!("tour '{}'.step '{}'", tour.id, step.id), event.as_str()));
+                }
+            }
+        }
+        for beacon in &self.beacons {
+            if let Some(event) = &beacon.show_when_event_missing {
+                out.push((format!("beacon '{}'", beacon.id), event.as_str()));
+            }
+        }
+        out
+    }
+
+    /// Whether anything in the manifest waits for `event_id`.
+    pub fn references_event(&self, event_id: &str) -> bool {
+        self.event_references().iter().any(|(_, event)| *event == event_id)
     }
 
     /// Looks up a checklist item by ID.

@@ -48,6 +48,8 @@ impl AnchorRect {
 #[derive(Clone, Debug, Default)]
 pub struct AnchorRegistry {
     entries: BTreeMap<(String, String), AnchorRect>,
+    /// The refresh each anchor last answered.
+    seen: BTreeMap<(String, String), i32>,
 }
 
 impl AnchorRegistry {
@@ -60,6 +62,19 @@ impl AnchorRegistry {
     pub fn register(&mut self, rect: AnchorRect) {
         self.entries
             .insert((rect.window_id.clone(), rect.anchor_id.clone()), rect);
+    }
+
+    /// Notes that an anchor reported during refresh `serial`.
+    pub(super) fn mark_seen(&mut self, window_id: &str, anchor_id: &str, serial: i32) {
+        self.seen
+            .insert((window_id.to_owned(), anchor_id.to_owned()), serial);
+    }
+
+    /// Removes the anchors of `window_id` that did not answer refresh `serial`.
+    pub(super) fn drop_unseen(&mut self, window_id: &str, serial: i32) {
+        let seen = &self.seen;
+        self.entries
+            .retain(|key, _| key.0 != window_id || seen.get(key) == Some(&serial));
     }
 
     /// Removes an anchor from a specific window.

@@ -583,6 +583,50 @@ impl DockController {
         self.state.borrow().library.clone()
     }
 
+    /// Every registered panel.
+    pub fn panel_ids(&self) -> Vec<String> {
+        self.state.borrow().ids()
+    }
+
+    /// The panels this window shows (see [`set_owned_panels`](Self::set_owned_panels)).
+    pub fn owned_panel_ids(&self) -> Vec<String> {
+        self.state.borrow().owned_ids()
+    }
+
+    /// Where a panel is in the window, `(x, y, width, height)` in logical
+    /// pixels, clipped to the docking surface. `None` while it is not shown.
+    pub fn panel_window_rect(&self, panel_id: &str) -> Option<(f32, f32, f32, f32)> {
+        let view = self.view();
+        let panel = view
+            .panels
+            .iter()
+            .find(|panel| panel.id == panel_id && panel.visible)?;
+        let state = self.state.borrow();
+        let (origin_x, origin_y) = state.window_origin;
+        let right = (panel.rect.x + panel.rect.width).min(state.bounds.width);
+        let bottom = (panel.rect.y + panel.rect.height).min(state.bounds.height);
+        let (left, top) = (panel.rect.x.max(0.0), panel.rect.y.max(0.0));
+        (right > left && bottom > top).then_some((
+            (origin_x + left) as f32,
+            (origin_y + top) as f32,
+            (right - left) as f32,
+            (bottom - top) as f32,
+        ))
+    }
+
+    /// Puts back a library taken with [`library`](Self::library): the current
+    /// layout, the named layouts and the selection.
+    pub fn restore_library(&self, library: DockLayoutLibrary) {
+        let current = {
+            let mut state = self.state.borrow_mut();
+            let current = library.current.clone();
+            state.library = library;
+            state.maximized = None;
+            normalized(&current, &state.ids(), Some(&state.initial))
+        };
+        self.update_current(current, true);
+    }
+
     pub fn maximized(&self) -> Option<String> {
         self.state.borrow().maximized.clone()
     }

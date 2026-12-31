@@ -666,6 +666,8 @@ export component EmptyState inherits Rectangle {
     in property <string> primary-action;
     in property <string> secondary-action;
     in property <bool> dashed: false;
+    /// For short panels: no icon and less padding, so the actions stay in view.
+    in property <bool> compact: false;
     callback primary-clicked();
     callback secondary-clicked();
 
@@ -684,10 +686,10 @@ export component EmptyState inherits Rectangle {
     }
     layout := VerticalLayout {
         width: 100%;
-        padding: Theme.space-5;
+        padding: root.compact ? Theme.space-2 : Theme.space-5;
         spacing: Theme.space-2;
         alignment: center;
-        if root.icon.width > 0: HorizontalLayout {
+        if root.icon.width > 0 && !root.compact: HorizontalLayout {
             alignment: center;
             Rectangle {
                 width: 40px;

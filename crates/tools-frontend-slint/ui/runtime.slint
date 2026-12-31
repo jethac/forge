@@ -56,6 +56,9 @@ export global ShellRuntime {
     pure callback find-menu(items: [MenuNode], key: string) -> MenuNode;
     pure callback find-entry(items: [MenuEntry], key: string) -> MenuEntry;
     pure callback find-action(actions: [ShellAction], id: string) -> ShellAction;
+    /// Counts presses that a panel's content took for itself, such as orbiting a
+    /// viewport, so that the panel around it knows it is being used.
+    in-out property <int> content-presses;
     /// Number of open modal layers (Modal, palette, settings) in this window.
     /// Toasts with actions wait while it is above zero, as in Toast.tsx.
     in-out property <int> modal-depth;

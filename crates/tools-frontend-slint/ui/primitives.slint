@@ -141,7 +141,12 @@ export component ScrollArea inherits Rectangle {
     /// Stretch the content to the area instead of flowing and scrolling.
     in property <bool> fill: false;
     out property <bool> overflowing: !self.fill && content.preferred-height > self.height;
-    private property <length> bar: self.overflowing ? 15px : 0px;
+    // The scrollbar narrows the content, which can make wrapped text taller. Like
+    // Chromium's second layout pass, the bar takes its room after the content
+    // was measured, so that the height never depends on itself.
+    private property <length> bar: 0px;
+    init => { self.bar = self.overflowing ? 15px : 0px; }
+    changed overflowing => { self.bar = self.overflowing ? 15px : 0px; }
     // Chromium classic scrollbar: 15px arrow buttons at both ends, thumb between.
     private property <length> track-length: max(0px, self.height - 30px);
     private property <length> thumb: max(18px, self.track-length * self.height / max(1px, flick.content-height));
@@ -149,6 +154,7 @@ export component ScrollArea inherits Rectangle {
     private property <length> range: flick.content-height - self.height;
     clip: true;
     flick := Flickable {
+        x: 0;
         width: root.width - root.bar;
         height: root.height;
         interactive: false;

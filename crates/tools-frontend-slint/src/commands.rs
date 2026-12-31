@@ -7,6 +7,7 @@
 //! menu bar and context menus present the actions; invoking one runs its
 //! callback unless it is disabled.
 
+use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
 
@@ -239,11 +240,37 @@ impl Menu {
 pub struct Commands {
     pub actions: Vec<Action>,
     pub menus: Vec<Menu>,
+    /// One per window showing the catalogue; clones share them.
+    gates: Rc<RefCell<Vec<ActionGate>>>,
+}
+
+/// Watches the actions a window's catalogue runs (the Guide Kit connects here,
+/// through [`ShellWindow::set_commands`](crate::ShellWindow::set_commands)).
+#[derive(Clone)]
+pub struct ActionGate {
+    /// Identifies the window, so setting its commands again replaces its gate.
+    pub key: usize,
+    /// Whether the window still exists.
+    pub live: Rc<dyn Fn() -> bool>,
+    /// Asked before an action runs; `true` stops it.
+    pub blocked: Rc<dyn Fn(&str) -> bool>,
+    /// Told after an action ran.
+    pub performed: Rc<dyn Fn(&str)>,
+}
+
+impl fmt::Debug for ActionGate {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ActionGate").field("key", &self.key).finish_non_exhaustive()
+    }
 }
 
 impl Commands {
     pub fn new(actions: Vec<Action>, menus: Vec<Menu>) -> Self {
-        Self { actions, menus }
+        Self {
+            actions,
+            menus,
+            gates: Rc::default(),
+        }
     }
 
     /// Adds WorkspaceShell's "Settings" action ([`SETTINGS_ACTION_ID`]), which
@@ -265,9 +292,34 @@ impl Commands {
         self.actions.iter().find(|action| action.id == id)
     }
 
-    /// Runs an action by id. Returns false when it is missing or disabled.
+    /// Runs an action by id. Returns false when it is missing, disabled, or
+    /// stopped by the window's gate (guide practice).
     pub fn invoke(&self, id: &str) -> bool {
-        self.action(id).is_some_and(Action::invoke)
+        self.action(id)
+            .is_some_and(|action| !action.is_disabled() && self.guarded(id, || action.invoke()))
+    }
+
+    /// Runs `run` as the action `id`: asks the gate first and tells it after.
+    pub fn guarded(&self, id: &str, run: impl FnOnce() -> bool) -> bool {
+        let gate = {
+            let mut gates = self.gates.borrow_mut();
+            gates.retain(|gate| (gate.live)());
+            gates.last().cloned()
+        };
+        if gate.as_ref().is_some_and(|gate| (gate.blocked)(id)) || !run() {
+            return false;
+        }
+        if let Some(gate) = gate {
+            (gate.performed)(id);
+        }
+        true
+    }
+
+    /// Adds a window's gate, replacing the one with the same key.
+    pub fn set_gate(&self, gate: ActionGate) {
+        let mut gates = self.gates.borrow_mut();
+        gates.retain(|other| other.key != gate.key);
+        gates.push(gate);
     }
 
     pub fn action_views(&self) -> Vec<ActionView> {

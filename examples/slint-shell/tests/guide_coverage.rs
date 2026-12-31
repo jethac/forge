@@ -1,161 +1,123 @@
-//! "Tours are tests": validates `examples/slint-shell/guide-manifest.json`
-//! against every registered panel, action, layout, anchor, and fresh-launch
-//! first-step visibility/naming rule, and executes every tour headlessly.
+//! "Tours are tests": the guide manifest checked against the running example.
+//!
+//! Nothing here lists anchors, positions, panels or actions. They come from
+//! the launched application, so renaming a control in `ui/app.slint`, an action
+//! or a panel fails the build, and every tour is carried out with real input.
 
-use std::collections::BTreeSet;
+mod support;
 
 use jethac_forge_slint::guide::{
-    AnchorRect, CoverageEnv, GuideManifest, MIN_SHELL_HEIGHT, MIN_SHELL_WIDTH, TourSimEnv,
-    check_coverage, run_tour_headless,
+    CoverageEnv, CoverageError, MIN_SHELL_HEIGHT, MIN_SHELL_WIDTH, Rect, StepKind, check_coverage,
 };
+use slint::platform::Key;
+use slint_shell_example::{APP_EVENTS, PANELS, guide_manifest};
+use support::{Running, launch, launch_ready};
 
-fn load_manifest() -> GuideManifest {
-    let raw = include_str!("../guide-manifest.json");
-    GuideManifest::from_json_str(raw).expect("examples/slint-shell/guide-manifest.json must be valid")
+fn live_env(running: &Running) -> CoverageEnv {
+    let commands = running.app.windows.borrow()[0].commands.clone();
+    CoverageEnv::from_live(&running.guide, &commands, APP_EVENTS)
 }
 
-/// Anchors as laid out on a fresh launch at the smallest supported shell size (`840x540`).
-fn fresh_launch_anchors() -> Vec<AnchorRect> {
-    let entries = [
-        ("command-palette", 590.0, 6.0, 170.0, 26.0, "Search commands"),
-        ("help-trigger", 768.0, 6.0, 28.0, 26.0, "Help"),
-        ("settings", 802.0, 6.0, 28.0, 26.0, "Workspace settings"),
-        ("dock-layouts", 8.0, 42.0, 84.0, 24.0, "Layouts"),
-        ("panel-library", 8.0, 72.0, 190.0, 300.0, "Library"),
-        ("btn-primary", 18.0, 110.0, 80.0, 26.0, "Primary"),
-        ("field-project-name", 18.0, 190.0, 170.0, 44.0, "Project name"),
-        ("panel-view-3d", 204.0, 72.0, 250.0, 300.0, "3D view"),
-        ("panel-view-2d", 460.0, 72.0, 190.0, 300.0, "2D plan"),
-        ("panel-objects", 656.0, 72.0, 176.0, 140.0, "Objects"),
-        ("panel-inspector", 656.0, 220.0, 176.0, 152.0, "Inspector"),
-        ("field-seam-allowance", 666.0, 265.0, 156.0, 44.0, "Seam allowance"),
-        ("panel-bottom", 8.0, 380.0, 824.0, 130.0, "Activity"),
-        ("btn-export", 18.0, 416.0, 82.0, 28.0, "Export…"),
-        ("btn-delete", 108.0, 416.0, 82.0, 28.0, "Delete…"),
-        ("btn-palette", 320.0, 416.0, 130.0, 28.0, "Command palette"),
-        ("btn-theme", 458.0, 416.0, 108.0, 28.0, "Toggle theme"),
-    ];
-    entries
-        .into_iter()
-        .map(|(id, x, y, width, height, label)| AnchorRect {
-            anchor_id: id.into(),
-            window_id: "main".into(),
-            x,
-            y,
-            width,
-            height,
-            visible: true,
-            named: true,
-            label: label.into(),
+#[test]
+fn manifest_matches_the_running_application() {
+    for (width, height) in [(1280.0, 800.0), (MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT)] {
+        std::thread::spawn(move || {
+            let running = launch(width, height);
+            let report = check_coverage(&guide_manifest(), &live_env(&running));
+            let errors: Vec<String> = report.errors.iter().map(ToString::to_string).collect();
+            assert!(errors.is_empty(), "at {width}x{height}:\n{}", errors.join("\n"));
         })
-        .collect()
-}
-
-fn coverage_env() -> CoverageEnv {
-    let fresh = fresh_launch_anchors();
-    CoverageEnv {
-        anchor_ids: fresh.iter().map(|a| a.anchor_id.clone()).collect(),
-        action_ids: [
-            "file.new",
-            "file.open",
-            "file.export",
-            "file.print",
-            "edit.undo",
-            "view.theme",
-            "workspace.settings",
-        ]
-        .into_iter()
-        .map(str::to_owned)
-        .collect(),
-        panel_ids: [
-            "library",
-            "view-3d",
-            "view-2d",
-            "objects",
-            "inspector",
-            "bottom",
-        ]
-        .into_iter()
-        .map(str::to_owned)
-        .collect(),
-        layout_ids: BTreeSet::from(["default".to_owned()]),
-        fresh_launch_anchors: fresh,
-    }
-}
-
-struct ExampleSim {
-    anchors: Vec<AnchorRect>,
-}
-
-impl TourSimEnv for ExampleSim {
-    fn ensure_anchor(&mut self, anchor_id: &str) -> Option<AnchorRect> {
-        self.anchors
-            .iter()
-            .find(|a| a.anchor_id == anchor_id)
-            .cloned()
-    }
-
-    fn perform_action(&mut self, _action_id: &str) -> Vec<String> {
-        Vec::new()
-    }
-
-    fn window_size(&self) -> (f32, f32) {
-        (MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT)
+        .join()
+        .unwrap();
     }
 }
 
 #[test]
-fn manifest_passes_full_coverage_gate() {
-    let manifest = load_manifest();
-    let report = check_coverage(&manifest, &coverage_env());
-    assert!(
-        report.is_ok(),
-        "guide coverage gate failed: {:?}",
-        report.errors
-    );
-    for panel_id in [
-        "library",
-        "view-3d",
-        "view-2d",
-        "objects",
-        "inspector",
-        "bottom",
-    ] {
-        let help = manifest
-            .panel(panel_id)
-            .unwrap_or_else(|| panic!("missing contextual help for panel '{panel_id}'"));
-        assert!(
-            !help.tour_ids.is_empty(),
-            "panel '{panel_id}' must reference at least one tour"
-        );
+fn every_panel_has_help_and_a_tour() {
+    let manifest = guide_manifest();
+    for (panel, _, _) in PANELS {
+        let help = manifest.panel(panel).unwrap_or_else(|| panic!("no help for panel '{panel}'"));
+        assert!(!help.tour_ids.is_empty(), "panel '{panel}' has no tour");
     }
 }
 
 #[test]
-fn every_tour_runs_headlessly_without_covering_subject() {
-    let manifest = load_manifest();
-    let anchors = fresh_launch_anchors();
-    for tour in &manifest.tours {
-        let mut sim = ExampleSim {
-            anchors: anchors.clone(),
-        };
-        let report = run_tour_headless(&manifest, &tour.id, &mut sim)
-            .unwrap_or_else(|err| panic!("tour '{}' failed to start: {err}", tour.id));
-        assert!(
-            report.is_ok(),
-            "tour '{}' failed headless run: completed={}, failures={:?}",
-            tour.id,
-            report.completed,
-            report.failures
-        );
-        for trace in &report.steps {
-            if let Some(placement) = &trace.placement {
-                assert!(
-                    !placement.overlaps_target,
-                    "tour '{}' step '{}' covered its target at {}x{}: {:?}",
-                    tour.id, trace.step_id, MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT, placement
-                );
-            }
+fn unrecorded_events_and_renamed_controls_are_reported() {
+    let running = launch(1280.0, 800.0);
+    let mut env = live_env(&running);
+    env.event_ids.clear();
+    env.anchor_ids.remove("btn-export");
+    let report = check_coverage(&guide_manifest(), &env);
+    let has = |wanted: &dyn Fn(&CoverageError) -> bool| report.errors.iter().any(wanted);
+    assert!(has(&|e| matches!(e, CoverageError::MissingEvent { event_id, .. } if event_id == "app.exported")));
+    assert!(has(&|e| matches!(e, CoverageError::MissingAnchor { anchor_id, .. } if anchor_id == "btn-export")));
+}
+
+/// Does what an action step asks, with the pointer or the keyboard.
+fn perform(running: &Running, waits_for: &str) {
+    match waits_for {
+        "view.theme" => running.click("Toggle theme"),
+        "app.exported" => {
+            running.click("Export…");
+            running.click("Export");
         }
+        "shell.palette_opened" => {
+            running.keys(&[Key::Control], "k");
+            running.escape();
+        }
+        "shell.help_opened" => running.keys(&[], "?"),
+        "shell.layouts_opened" => running.click("Layouts"),
+        other => panic!("teach this test to perform '{other}'"),
     }
+}
+
+#[test]
+fn every_tour_completes_with_real_input_and_never_covers_its_subject() {
+    let tours = guide_manifest().tours;
+    std::thread::scope(|scope| {
+        for tour in &tours {
+            scope.spawn(move || {
+                let running = launch_ready(MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT);
+                running.guide_event("start-tour", &tour.id);
+                for step in &tour.steps {
+                    let at = format!("{}/{}", tour.id, step.id);
+                    assert_eq!(running.step().as_deref(), Some(step.id.as_str()), "at {at}");
+                    let view = running.guide.view().spotlight;
+                    assert!(view.target_visible, "{at}: the target is not visible");
+                    let target = Rect {
+                        x: view.target_x,
+                        y: view.target_y,
+                        w: view.target_w,
+                        h: view.target_h,
+                    };
+                    // The card as laid out, not as planned.
+                    let card = running.card("main", &view.title);
+                    assert!(!card.intersects(&target), "{at}: {card:?} covers {target:?}");
+                    assert!(
+                        card.x >= 0.0
+                            && card.y >= 0.0
+                            && card.right() <= MIN_SHELL_WIDTH
+                            && card.bottom() <= MIN_SHELL_HEIGHT,
+                        "{at}: {card:?} leaves the window"
+                    );
+                    match step.kind {
+                        StepKind::Info if view.step_index + 1 == view.step_count => {
+                            running.click("Done");
+                        }
+                        StepKind::Info => running.click("Next"),
+                        StepKind::Check => running.click("Checked & continue"),
+                        StepKind::Action => perform(
+                            &running,
+                            step.advance_on_action
+                                .as_deref()
+                                .or(step.advance_on_event.as_deref())
+                                .expect("an action step waits for something"),
+                        ),
+                    }
+                }
+                assert_eq!(running.step(), None, "{} is still running", tour.id);
+                assert!(running.guide.is_tour_completed(&tour.id), "{} did not complete", tour.id);
+            });
+        }
+    });
 }

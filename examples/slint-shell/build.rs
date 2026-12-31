@@ -9,6 +9,8 @@ fn main() {
             "forge".to_string(),
             ui,
         )]))
-        .with_style("fluent".into());
+        .with_style("fluent".into())
+        // The tests find controls by their accessible names.
+        .with_debug_info(true);
     slint_build::compile_with_config("ui/app.slint", config).expect("compile the example UI");
 }

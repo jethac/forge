@@ -17,3 +17,7 @@ png = "0.18"
 
 [build-dependencies]
 slint-build = { workspace = true }
+
+[dev-dependencies]
+# Launches the real windows without a display, and renders them in software.
+i-slint-backend-testing = { git = "https://github.com/jethac/slint.git", rev = "c71810beba575bad15db040268a73f45c2323c57", features = ["internal", "renderer-skia"] }

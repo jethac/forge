@@ -345,6 +345,10 @@ fn sample_env() -> CoverageEnv {
         .into_iter()
         .map(str::to_owned)
         .collect(),
+        event_ids: ["event.piece_added", "event.exported", "event.layout_changed"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
         panel_ids: ["panel-canvas", "panel-inspector"]
             .into_iter()
             .map(str::to_owned)

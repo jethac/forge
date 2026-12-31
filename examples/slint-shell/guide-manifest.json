@@ -13,7 +13,7 @@
       "id": "designer",
       "label": { "en": "Designer" },
       "description": { "en": "Build geometry, inspect 2D/3D viewports, and configure seams." },
-      "layout_id": "default",
+      "layout_id": "design",
       "primary_panels": ["library", "view-3d", "view-2d", "inspector"],
       "welcome_tour_id": "library-tour"
     },
@@ -21,7 +21,7 @@
       "id": "reviewer",
       "label": { "en": "Reviewer" },
       "description": { "en": "Inspect objects, review 3D output, and run export checks." },
-      "layout_id": "default",
+      "layout_id": "review",
       "primary_panels": ["objects", "view-3d", "inspector", "bottom"],
       "welcome_tour_id": "bottom-tour"
     }
@@ -155,10 +155,9 @@
       "role_ids": ["designer", "reviewer"],
       "kind": "learn",
       "title": { "en": "Open contextual help" },
-      "summary": { "en": "Press ? or click the help icon in the header." },
-      "action_id": "file.new",
-      "tour_id": "library-tour",
-      "complete_on_event": "help_opened"
+      "summary": { "en": "Press ? or click the help button in the header." },
+      "tour_id": "help-tour",
+      "complete_on_event": "shell.help_opened"
     },
     {
       "id": "switch-theme",
@@ -174,7 +173,7 @@
       "role_ids": ["designer", "reviewer"],
       "kind": "check",
       "title": { "en": "Check the 3D view" },
-      "summary": { "en": "Visit the 3D viewport to verify mesh shading and gizmo alignment." },
+      "summary": { "en": "Work in the 3D view: orbit it, or click a mesh." },
       "panel_id": "view-3d",
       "complete_on_panel": "view-3d"
     },
@@ -183,9 +182,9 @@
       "role_ids": ["reviewer"],
       "kind": "try",
       "title": { "en": "Trigger an SVG export" },
-      "summary": { "en": "Use Export SVG from the menu or Activity panel." },
-      "action_id": "file.export",
-      "complete_on_action": "file.export"
+      "summary": { "en": "Click Export… in the Activity panel and confirm." },
+      "tour_id": "bottom-tour",
+      "complete_on_event": "app.exported"
     }
   ],
   "tours": [
@@ -212,7 +211,7 @@
           "anchor_id": "field-project-name",
           "panel_id": "library",
           "title": { "en": "Project name" },
-          "body": { "en": "Rename the workspace here. Changes update live." },
+          "body": { "en": "Rename the project here." },
           "terms": ["title", "rename", "project"],
           "skip_if_unmounted": true
         },
@@ -220,13 +219,12 @@
           "id": "lib-palette",
           "kind": "action",
           "anchor_id": "command-palette",
-          "panel_id": "library",
           "title": { "en": "Find anything fast" },
-          "body": { "en": "Press Ctrl K or toggle the theme action to continue." },
+          "body": { "en": "Every command in the menus is here too, by name." },
           "terms": ["palette", "search", "shortcut", "ctrl k"],
-          "action_prompt": { "en": "Run Toggle theme (Ctrl Shift L) or click Next." },
-          "advance_on_action": "view.theme",
-          "skip_if_unmounted": true
+          "action_prompt": { "en": "Press Ctrl K, or click Search commands." },
+          "skip_if_unmounted": true,
+          "advance_on_event": "shell.palette_opened"
         }
       ]
     },
@@ -273,7 +271,7 @@
           "anchor_id": "panel-view-2d",
           "panel_id": "view-2d",
           "title": { "en": "2D plan view" },
-          "body": { "en": "Click any piece to select it in both 2D and 3D simultaneously." },
+          "body": { "en": "Click a piece to select it. Scroll to zoom around the pointer." },
           "terms": ["2d", "plan", "drafting", "pick"],
           "skip_if_unmounted": true
         }
@@ -292,7 +290,7 @@
           "anchor_id": "panel-objects",
           "panel_id": "objects",
           "title": { "en": "Scene & pattern pieces" },
-          "body": { "en": "Each row corresponds to a piece shared across docked panels and native windows." },
+          "body": { "en": "Every piece in the project. Type in the filter to narrow the list." },
           "terms": ["objects", "hierarchy", "outliner"],
           "skip_if_unmounted": true
         }
@@ -322,7 +320,7 @@
           "panel_id": "inspector",
           "title": { "en": "Verify selection before editing" },
           "body": { "en": "Always confirm the header matches the piece you intend to modify." },
-          "check_prompt": { "en": "Check that the active object name is visible and non-empty." },
+          "check_prompt": { "en": "Look at the name at the top of the Inspector. Is it the piece you mean to change?" },
           "terms": ["check", "selection", "safe"],
           "skip_if_unmounted": true
         }
@@ -341,20 +339,62 @@
           "anchor_id": "btn-export",
           "panel_id": "bottom",
           "title": { "en": "Export SVG" },
-          "body": { "en": "Opens the export confirmation dialog without blocking other windows." },
-          "action_prompt": { "en": "Click Export… or run file.export." },
-          "advance_on_action": "file.export",
+          "body": { "en": "The dialog asks before anything is written." },
+          "action_prompt": { "en": "Click Export…, then Export in the dialog." },
           "terms": ["export", "svg", "download", "save"],
-          "skip_if_unmounted": true
+          "skip_if_unmounted": true,
+          "advance_on_event": "app.exported"
         },
         {
           "id": "bot-theme",
-          "kind": "info",
+          "kind": "action",
           "anchor_id": "btn-theme",
           "panel_id": "bottom",
           "title": { "en": "Switch theme" },
           "body": { "en": "All shell surfaces and guide overlays swap semantic tokens instantly." },
           "terms": ["theme", "dark", "light"],
+          "skip_if_unmounted": true,
+          "action_prompt": { "en": "Click Toggle theme, or press Ctrl Shift L." },
+          "advance_on_action": "view.theme"
+        }
+      ]
+    },
+    {
+      "id": "help-tour",
+      "role_ids": ["designer", "reviewer"],
+      "title": { "en": "Finding help" },
+      "description": { "en": "Help always describes the panel you are using." },
+      "practice_allowed": false,
+      "steps": [
+        {
+          "id": "help-open",
+          "kind": "action",
+          "anchor_id": "help-trigger",
+          "title": { "en": "Help for this panel" },
+          "body": { "en": "Help describes the panel you last worked in, with its tasks and tours." },
+          "action_prompt": { "en": "Click ? or press the ? key." },
+          "advance_on_event": "shell.help_opened",
+          "terms": ["help", "question", "stuck"],
+          "skip_if_unmounted": true
+        }
+      ]
+    },
+    {
+      "id": "docking-tour",
+      "role_ids": ["designer", "reviewer"],
+      "title": { "en": "Moving panels" },
+      "description": { "en": "Arrange panels, pop them out, and save the result." },
+      "practice_allowed": false,
+      "steps": [
+        {
+          "id": "dock-open",
+          "kind": "action",
+          "anchor_id": "dock-layouts",
+          "title": { "en": "Layouts" },
+          "body": { "en": "Drag a panel tab to move it, or out of the window to pop it out. Save the arrangement here." },
+          "action_prompt": { "en": "Click Layouts to open the saved layouts." },
+          "advance_on_event": "shell.layouts_opened",
+          "terms": ["dock", "layout", "detach", "save layout"],
           "skip_if_unmounted": true
         }
       ]
@@ -390,6 +430,24 @@
       "action_id": "view.theme",
       "panel_ids": ["bottom"],
       "role_ids": ["designer", "reviewer"]
+    },
+    {
+      "id": "objects-list-empty",
+      "question": { "en": "Why is the Objects panel empty?" },
+      "answer": { "en": "Either the piece library is not connected, the project has no pieces, or the filter hides them all. The panel says which, with a button that fixes it." },
+      "terms": ["no pieces", "empty list", "nothing in objects", "filter", "library"],
+      "anchor_id": "panel-objects",
+      "panel_ids": ["objects"],
+      "role_ids": ["designer", "reviewer"]
+    },
+    {
+      "id": "cannot-edit",
+      "question": { "en": "Why can't I edit this piece?" },
+      "answer": { "en": "The project is open view-only. Request edit access from the Inspector." },
+      "terms": ["read only", "locked", "view only", "permission", "greyed out"],
+      "anchor_id": "panel-inspector",
+      "panel_ids": ["inspector"],
+      "role_ids": ["designer", "reviewer"]
     }
   ],
   "beacons": [
@@ -398,41 +456,41 @@
       "anchor_id": "dock-layouts",
       "title": { "en": "Dock & save layouts" },
       "body": { "en": "Drag any panel tab outside this window to detach it into a native OS window, or save a named layout here. Tap Space on a viewport to maximize it." },
-      "action_label": { "en": "Where did hints go?" },
-      "tour_id": "library-tour",
-      "show_when_event_missing": "layout_opened",
+      "action_label": { "en": "Show me" },
+      "tour_id": "docking-tour",
+      "show_when_event_missing": "shell.layouts_opened",
       "show_on_first_run": true,
       "role_ids": ["designer", "reviewer"]
     }
   ],
   "empty_states": {
     "not_configured": {
-      "title": { "en": "Workspace not configured" },
-      "description": { "en": "Connect a project or choose a focus role in Settings to populate this panel." },
-      "primary_label": { "en": "Open Settings" },
-      "primary_action_id": "workspace.settings",
-      "guide_topic_id": "where-did-dock-hints-go"
+      "title": { "en": "No piece library connected" },
+      "description": { "en": "Pieces come from your piece library. Connect it to see them here." },
+      "primary_label": { "en": "Connect library" },
+      "primary_action_id": "library.connect",
+      "guide_topic_id": "objects-list-empty"
     },
     "no_data_yet": {
-      "title": { "en": "Nothing here yet" },
-      "description": { "en": "Create a new project or import starter pieces to see them listed here." },
-      "primary_label": { "en": "New project" },
-      "primary_action_id": "file.new",
-      "guide_topic_id": "export-empty-or-missing"
+      "title": { "en": "No pieces yet" },
+      "description": { "en": "This project is new. Add the starter pieces to begin." },
+      "primary_label": { "en": "Add starter pieces" },
+      "primary_action_id": "objects.add-starters",
+      "guide_topic_id": "objects-list-empty"
     },
     "filtered_empty": {
-      "title": { "en": "No matching items" },
-      "description": { "en": "Your current search or filter hid everything. Clear it to show all items." },
-      "primary_label": { "en": "Show everything" },
-      "primary_action_id": "file.open",
-      "guide_topic_id": "how-to-switch-theme"
+      "title": { "en": "No matching pieces" },
+      "description": { "en": "The project has pieces, but the filter hides all of them." },
+      "primary_label": { "en": "Clear filter" },
+      "primary_action_id": "objects.clear-filter",
+      "guide_topic_id": "objects-list-empty"
     },
     "permission_limited": {
-      "title": { "en": "Read-only access" },
-      "description": { "en": "You can inspect this panel, but editing requires owner permission on the active session." },
-      "primary_label": { "en": "Switch theme" },
-      "primary_action_id": "view.theme",
-      "guide_topic_id": "where-did-dock-hints-go"
+      "title": { "en": "View-only project" },
+      "description": { "en": "You can look at this piece but not change it." },
+      "primary_label": { "en": "Request edit access" },
+      "primary_action_id": "access.request-edit",
+      "guide_topic_id": "cannot-edit"
     }
   }
 }

@@ -3,10 +3,10 @@
 import {
     Theme, WorkspaceShell, DockWorkspace, DockSlot, Panel, Label, Paragraph, Button, ButtonVariant, ControlSize, ButtonGroup, GroupPosition,
     TextField, TextArea, Select, Checkbox, Switch, Toolbar, ToolbarButton, Icons, Modal, ModalMessage, ConfirmModal, AboutDialog,
-    DialogButtonKind, Viewport2D, Viewport3D, ShellCommands, ShellRuntime, GuideAnchor,
+    DialogButtonKind, Viewport2D, Viewport3D, ShellCommands, ShellRuntime, GuideAnchor, HonestEmptyState, GuideEmptyKind,
 } from "@forge";
 // The globals and structs the Rust side drives.
-export { EditorMark, MarkStyle, Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame, GuideEmptyKind, GuideStepKind, GuideCardSide, GuideShortcut, GuideRoleOption, GuideChecklistItem, GuideTourSummary, GuideTopicItem, GuideHelpTask, GuideBeaconView, GuideSpotlightView, ShellGuide } from "@forge";
+export { EditorMark, MarkStyle, Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame, GuideEmptyKind, GuideEmptyStateView, GuideStepKind, GuideCardSide, GuideShortcut, GuideRoleOption, GuideChecklistItem, GuideTourSummary, GuideTopicItem, GuideHelpTask, GuideBeaconView, GuideSpotlightView, ShellGuide } from "@forge";
 
 export component AppWindow inherits WorkspaceShell {
     preferred-width: 1280px;
@@ -22,7 +22,25 @@ export component AppWindow inherits WorkspaceShell {
     in-out property <bool> busy;
     callback show-toast(kind: string);
     callback context-menu(x: length, y: length);
-    callback toggle-theme();
+    /// Edits, one property each so that practice can put them back.
+    in-out property <string> project-name: "Atelier";
+    in-out property <string> fabric: "denim";
+    in-out property <bool> show-grid: true;
+    in-out property <bool> snap;
+    in-out property <string> notes: "Line one\nLine two";
+    in-out property <string> seam-allowance: "10";
+    in-out property <bool> mirror;
+    in-out property <string> object-filter;
+    changed object-filter => { root.filter-changed(); }
+    callback filter-changed();
+    /// The project, shared by every window.
+    in property <bool> library-connected: true;
+    in property <bool> read-only;
+    in property <int> piece-count;
+    in property <[string]> shown-pieces;
+    /// The export dialog finished; the piece was deleted.
+    callback exported();
+    callback deleted();
 
     DockWorkspace {
         DockSlot {
@@ -54,21 +72,21 @@ export component AppWindow inherits WorkspaceShell {
                     GuideAnchor {
                         anchor-id: "field-project-name";
                         label: "Project name";
-                        TextField { label: "Project name"; text: "Atelier"; helper-text: "Shown in the title bar."; size: ControlSize.sm; }
+                        TextField { label: "Project name"; text <=> root.project-name; helper-text: "Shown in the title bar."; size: ControlSize.sm; }
                     }
                     Select {
                         label: "Fabric";
                         size: ControlSize.sm;
-                        value: "denim";
+                        value <=> root.fabric;
                         options: [
                             { value: "cotton", label: "Cotton", enabled: true },
                             { value: "denim", label: "Denim", enabled: true },
                             { value: "silk", label: "Silk", enabled: false },
                         ];
                     }
-                    Checkbox { label: "Show grid"; checked: true; size: ControlSize.sm; }
-                    Switch { label: "Snap to grid"; size: ControlSize.sm; }
-                    TextArea { label: "Notes"; rows: 2; text: "Line one\nLine two"; size: ControlSize.sm; }
+                    Checkbox { label: "Show grid"; checked <=> root.show-grid; size: ControlSize.sm; }
+                    Switch { label: "Snap to grid"; checked <=> root.snap; size: ControlSize.sm; }
+                    TextArea { label: "Notes"; rows: 2; text <=> root.notes; size: ControlSize.sm; }
                 }
             }
         }
@@ -105,7 +123,14 @@ export component AppWindow inherits WorkspaceShell {
                 VerticalLayout {
                     alignment: start;
                     spacing: 6px;
-                    for name in ["Front panel", "Back panel", "Sleeve", "Collar"]: Label { text: name; }
+                    if !root.library-connected: HonestEmptyState { panel-id: "objects"; compact: true; kind: GuideEmptyKind.not-configured; }
+                    if root.library-connected && root.piece-count == 0: HonestEmptyState { panel-id: "objects"; compact: true; kind: GuideEmptyKind.no-data-yet; }
+                    if root.library-connected && root.piece-count > 0: TextField { label: "Filter pieces"; text <=> root.object-filter; size: ControlSize.sm; }
+                    if root.library-connected && root.piece-count > 0 && root.shown-pieces.length == 0: HonestEmptyState { panel-id: "objects"; compact: true; kind: GuideEmptyKind.filtered-empty; }
+                    if root.library-connected: VerticalLayout {
+                        spacing: 6px;
+                        for name in root.shown-pieces: Label { text: name; }
+                    }
                 }
             }
         }
@@ -118,12 +143,13 @@ export component AppWindow inherits WorkspaceShell {
                     alignment: start;
                     spacing: 8px;
                     Label { text: root.selection != "" ? root.selection : "Nothing selected"; font-weight: 650; }
-                    GuideAnchor {
+                    if root.read-only: HonestEmptyState { panel-id: "inspector"; kind: GuideEmptyKind.permission-limited; }
+                    if !root.read-only: GuideAnchor {
                         anchor-id: "field-seam-allowance";
                         label: "Seam allowance";
-                        TextField { label: "Seam allowance"; text: "10"; size: ControlSize.sm; }
+                        TextField { label: "Seam allowance"; text <=> root.seam-allowance; size: ControlSize.sm; }
                     }
-                    Checkbox { label: "Mirror"; size: ControlSize.sm; }
+                    if !root.read-only: Checkbox { label: "Mirror"; checked <=> root.mirror; size: ControlSize.sm; }
                 }
             }
         }
@@ -142,12 +168,12 @@ export component AppWindow inherits WorkspaceShell {
                         GuideAnchor {
                             anchor-id: "btn-export";
                             label: "Export button";
-                            Button { text: "Export…"; size: ControlSize.sm; clicked => { root.export-open = true; } }
+                            Button { text: "Export…"; size: ControlSize.sm; clicked => { ShellCommands.invoke("file.export"); } }
                         }
                         GuideAnchor {
                             anchor-id: "btn-delete";
                             label: "Delete button";
-                            Button { text: "Delete…"; variant: ButtonVariant.danger; size: ControlSize.sm; clicked => { root.delete-open = true; } }
+                            Button { text: "Delete…"; variant: ButtonVariant.danger; size: ControlSize.sm; clicked => { ShellCommands.invoke("edit.delete"); } }
                         }
                         Button { text: "Toast"; variant: ButtonVariant.secondary; size: ControlSize.sm; clicked => { root.show-toast("info"); } }
                         Button { text: "Error toast"; variant: ButtonVariant.secondary; size: ControlSize.sm; clicked => { root.show-toast("error"); } }
@@ -159,7 +185,7 @@ export component AppWindow inherits WorkspaceShell {
                         GuideAnchor {
                             anchor-id: "btn-theme";
                             label: "Toggle theme button";
-                            Button { text: "Toggle theme"; variant: ButtonVariant.secondary; size: ControlSize.sm; clicked => { root.toggle-theme(); } }
+                            Button { text: "Toggle theme"; variant: ButtonVariant.secondary; size: ControlSize.sm; clicked => { ShellCommands.invoke("view.theme"); } }
                         }
                         Button { text: "About"; variant: ButtonVariant.ghost; size: ControlSize.sm; clicked => { root.about-open = true; } }
                     }
@@ -192,18 +218,21 @@ export component AppWindow inherits WorkspaceShell {
         close-requested => { root.export-open = false; }
         footer-action(id) => {
             root.export-open = false;
-            if (id == "export") { root.show-toast("success"); }
+            if (id == "export") {
+                root.show-toast("exported");
+                root.exported();
+            }
         }
         ModalMessage { text: "Export the selection as an SVG file."; }
     }
     ConfirmModal {
         open: root.delete-open;
-        title: "Delete layer";
+        title: "Delete the last piece";
         message: "This cannot be undone.";
         confirm-text: "Delete";
         danger: true;
         close-requested => { root.delete-open = false; }
-        confirmed => { root.delete-open = false; root.show-toast("warning"); }
+        confirmed => { root.delete-open = false; root.deleted(); root.show-toast("warning"); }
     }
     AboutDialog {
         open: root.about-open;

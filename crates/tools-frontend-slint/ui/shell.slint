@@ -204,7 +204,7 @@ export component ShellHeader inherits Rectangle {
                 anchor-id: "help-trigger";
                 label: "Help";
                 HelpTrigger {
-                    clicked => { ShellGuide.event("toggle-help", ShellGuide.active-panel-id); }
+                    clicked => { ShellGuide.event("toggle-help", ""); }
                 }
             }
             if root.show-settings: GuideAnchor {
@@ -213,7 +213,12 @@ export component ShellHeader inherits Rectangle {
                 IconButton {
                     icon: Icons.settings;
                     label: "Workspace settings";
-                    clicked => { ShellSettings.request-open(); }
+                    clicked => {
+                        if (!ShellCommands.blocked("workspace.settings")) {
+                            ShellSettings.request-open();
+                            ShellCommands.performed("workspace.settings");
+                        }
+                    }
                 }
             }
         }
@@ -271,9 +276,32 @@ export component WorkspaceShell inherits Window {
     init => {
         ShellRuntime.window-width = self.width;
         ShellRuntime.window-height = self.height;
+        self.report-guide-size();
     }
-    changed width => { ShellRuntime.window-width = self.width; }
-    changed height => { ShellRuntime.window-height = self.height; }
+    changed width => { ShellRuntime.window-width = self.width; self.report-guide-size(); }
+    changed height => { ShellRuntime.window-height = self.height; self.report-guide-size(); }
+    private property <bool> guide-available: ShellGuide.available;
+    changed guide-available => { self.report-guide-size(); }
+    // Focus inside the hub, the drawer or a tour card dies with it, and then no
+    // shortcut would work until the next click.
+    private property <bool> hub-shown: ShellGuide.hub-open;
+    changed hub-shown => { if (!self.hub-shown) { self.take-keys(); } }
+    private property <bool> help-shown: ShellGuide.help-open;
+    changed help-shown => { if (!self.help-shown) { self.take-keys(); } }
+    private property <int> guide-focus: ShellGuide.focus-serial;
+    changed guide-focus => { self.take-keys(); }
+    function take-keys() {
+        if (ShellRuntime.modal-depth == 0 && !ShellCommands.palette-open) { shortcuts.focus(); }
+    }
+    private property <bool> palette-shown: ShellCommands.palette-open;
+    changed palette-shown => {
+        if (self.palette-shown && ShellGuide.available) { ShellGuide.event("record-event", "shell.palette_opened"); }
+    }
+    function report-guide-size() {
+        if (ShellGuide.available && self.width > 0px && self.height > 0px) {
+            ShellGuide.window-resized(self.width / 1px, self.height / 1px);
+        }
+    }
 
     shortcuts := FocusScope {
         width: 100%;
@@ -304,10 +332,34 @@ export component WorkspaceShell inherits Window {
             }
             if (event.text == "?" && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta
                 && ShellGuide.available && ShellRuntime.modal-depth == 0) {
-                ShellGuide.event("toggle-help", ShellGuide.active-panel-id);
+                ShellGuide.event("toggle-help", "");
                 return accept;
             }
+            // A tour's own keys work wherever nothing focused uses them.
+            if (ShellGuide.spotlight.active && ShellGuide.spotlight.window-id == ShellGuide.window-id
+                && !ShellGuide.help-open && !ShellGuide.hub-open && ShellRuntime.modal-depth == 0) {
+                if (event.text == Key.LeftArrow && ShellGuide.spotlight.can-back) {
+                    ShellGuide.event("tour-back", "");
+                    return accept;
+                }
+                if (event.text == Key.RightArrow && ShellGuide.spotlight.can-next) {
+                    ShellGuide.event("tour-next", "");
+                    return accept;
+                }
+            }
             if (event.text == Key.Escape) {
+                if (ShellGuide.hub-open) {
+                    ShellGuide.event("close-hub", "");
+                    return accept;
+                }
+                if (ShellGuide.help-open) {
+                    ShellGuide.event("close-help", "");
+                    return accept;
+                }
+                if (ShellGuide.spotlight.active) {
+                    ShellGuide.event("tour-cancel", "");
+                    return accept;
+                }
                 ShellDock.event("escape", "", 0, 0);
             }
             reject

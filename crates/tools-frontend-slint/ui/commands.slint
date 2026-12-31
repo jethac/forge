@@ -75,6 +75,12 @@ export global ShellCommands {
     in property <float> context-x;
     in property <float> context-y;
     in property <int> context-serial;
+    /// Whether the guide's practice mode stops an action (asked before it runs).
+    callback blocked(action-id: string) -> bool;
+    /// An action ran, wherever it was started from.
+    callback performed(action-id: string);
+    /// The host closed this window.
+    callback window-closed();
     /// Whether the command palette is open (Ctrl+K, the header search).
     in-out property <bool> palette-open;
 }

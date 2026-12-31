@@ -15,8 +15,33 @@ pub struct CoverageEnv {
     pub action_ids: BTreeSet<String>,
     pub panel_ids: BTreeSet<String>,
     pub layout_ids: BTreeSet<String>,
+    /// Events the application records, beside the shell's own
+    /// ([`SHELL_EVENTS`](super::SHELL_EVENTS)).
+    pub event_ids: BTreeSet<String>,
     /// Anchors present on a clean fresh launch (used to enforce the visible, named first-step rule).
     pub fresh_launch_anchors: Vec<AnchorRect>,
+}
+
+impl CoverageEnv {
+    /// Reads the inventory from a running application: the anchors its windows
+    /// have reported, the panels and layouts of its docks and the actions of
+    /// `commands`. Call it on a fresh launch, before any interaction, so that
+    /// renaming or removing a real control fails the check.
+    pub fn from_live(
+        controller: &GuideController,
+        commands: &crate::Commands,
+        event_ids: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
+        let anchors = controller.anchors();
+        Self {
+            anchor_ids: anchors.anchor_ids(),
+            action_ids: commands.actions.iter().map(|a| a.id.clone()).collect(),
+            panel_ids: controller.panel_ids(),
+            layout_ids: controller.layout_ids(),
+            event_ids: event_ids.into_iter().map(Into::into).collect(),
+            fresh_launch_anchors: controller.visible_anchors(),
+        }
+    }
 }
 
 /// Typed failure reported by [`check_coverage`].
@@ -38,6 +63,11 @@ pub enum CoverageError {
     MissingLayout {
         role_id: String,
         layout_id: String,
+    },
+    /// Nothing records the event, so whatever waits for it never finishes.
+    MissingEvent {
+        context: String,
+        event_id: String,
     },
     MissingRef {
         context: String,
@@ -70,6 +100,9 @@ impl fmt::Display for CoverageError {
             }
             Self::MissingLayout { role_id, layout_id } => {
                 write!(f, "role '{role_id}': unknown layout_id '{layout_id}'")
+            }
+            Self::MissingEvent { context, event_id } => {
+                write!(f, "{context}: nothing records event '{event_id}'")
             }
             Self::MissingRef {
                 context,
@@ -132,6 +165,15 @@ pub fn check_coverage(manifest: &GuideManifest, env: &CoverageEnv) -> CoverageRe
         report
             .errors
             .push(CoverageError::ManifestInvalid(manifest_errors));
+    }
+
+    for (context, event_id) in manifest.event_references() {
+        if !env.event_ids.contains(event_id) && !super::SHELL_EVENTS.contains(&event_id) {
+            report.errors.push(CoverageError::MissingEvent {
+                context,
+                event_id: event_id.to_owned(),
+            });
+        }
     }
 
     let tour_ids: BTreeSet<&str> = manifest.tours.iter().map(|t| t.id.as_str()).collect();

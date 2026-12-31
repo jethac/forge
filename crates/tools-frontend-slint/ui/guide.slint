@@ -4,6 +4,7 @@
 import { Theme } from "theme/theme.slint";
 import { Icon, Icons } from "icons.slint";
 import { Label, Paragraph } from "text.slint";
+import { ShellRuntime } from "runtime.slint";
 import { FocusRing, ButtonFocus, IconButton, FitScrollArea } from "primitives.slint";
 import { Button, ButtonVariant, ControlSize } from "controls.slint";
 import { Badge, BadgeTone, Banner, BannerTone, Card, EmptyState } from "badges.slint";
@@ -119,6 +120,17 @@ export struct GuideSpotlightView {
     card-side: GuideCardSide,
 }
 
+/// The manifest's wording and actions for one kind of empty state.
+export struct GuideEmptyStateView {
+    title: string,
+    description: string,
+    primary-label: string,
+    primary-action-id: string,
+    secondary-label: string,
+    secondary-action-id: string,
+    topic-id: string,
+}
+
 /// Per-window Guide Kit state driven by Rust.
 export global ShellGuide {
     in property <bool> available: false;
@@ -126,6 +138,7 @@ export global ShellGuide {
     in property <string> locale: "en";
     in property <string> active-panel-id;
     in property <string> active-role-id;
+    in property <string> active-role-label;
     in property <bool> practice-active: false;
     in property <string> practice-banner;
     in property <bool> show-everything: false;
@@ -153,6 +166,16 @@ export global ShellGuide {
     callback anchor-reported(anchor-id: string, window-id: string, x: float, y: float, w: float, h: float, visible: bool, named: bool, label: string);
     callback anchor-unmounted(anchor-id: string, window-id: string);
     callback event(kind: string, arg: string);
+    /// The window's size in logical pixels, for placing the tour card.
+    callback window-resized(width: float, height: float);
+    /// The size the tour card needs to show its whole text.
+    callback card-measured(width: float, height: float);
+    /// The manifest's empty state for a panel ("" for the general one).
+    pure callback empty-state(kind: GuideEmptyKind, panel-id: string, locale: string) -> GuideEmptyStateView;
+    /// Changes when every mounted anchor should report again.
+    in property <int> anchor-serial;
+    /// Raised when a guide surface that may hold the keyboard goes away.
+    in-out property <int> focus-serial;
 }
 
 /// Monospace keyboard shortcut badge.
@@ -214,6 +237,7 @@ export component GuideAnchor inherits Rectangle {
     in property <bool> anchor-visible: true;
 
     private property <bool> guide-available: ShellGuide.available;
+    private property <int> serial: ShellGuide.anchor-serial;
     private property <length> abs-x: self.absolute-position.x;
     private property <length> abs-y: self.absolute-position.y;
     private property <bool> effective-visible: self.visible && self.anchor-visible;
@@ -254,6 +278,7 @@ export component GuideAnchor inherits Rectangle {
             self.report();
         }
     }
+    changed serial => { self.report(); }
     changed anchor-id => { self.report(); }
     changed label => { self.report(); }
     changed abs-x => { self.report(); }
@@ -271,10 +296,12 @@ export component GuideAnchor inherits Rectangle {
 }
 
 /// Non-focus-trapping spotlight tour overlay with a 4-rectangle interactive cutout.
-/// Never blocks clicks on the highlighted target so learn-by-doing steps remain live.
+/// Dims without blocking: the target and everything else stay live.
 export component GuideSpotlightOverlay inherits Rectangle {
     private property <GuideSpotlightView> view: ShellGuide.spotlight;
-    private property <bool> shown: ShellGuide.available && self.view.active && self.view.window-id == ShellGuide.window-id;
+    // A dialog the step opened comes first, as do help and the hub: the tour waits behind them.
+    private property <bool> shown: ShellGuide.available && self.view.active && self.view.window-id == ShellGuide.window-id
+        && ShellRuntime.modal-depth == 0 && !ShellGuide.help-open && !ShellGuide.hub-open;
     private property <bool> has-cutout: self.view.target-visible && self.view.target-w > 0px && self.view.target-h > 0px;
     private property <length> hole-x: clamp(self.view.target-x, 0px, self.width);
     private property <length> hole-y: clamp(self.view.target-y, 0px, self.height);
@@ -283,8 +310,20 @@ export component GuideSpotlightOverlay inherits Rectangle {
     private property <length> hole-w: max(0px, self.hole-r - self.hole-x);
     private property <length> hole-h: max(0px, self.hole-b - self.hole-y);
     private property <length> card-margin: Theme.space-3;
-    private property <length> resolved-card-w: min(max(260px, self.view.card-w > 0px ? self.view.card-w : 340px), max(240px, self.width - 2 * self.card-margin));
     private property <bool> is-last: self.view.step-count > 0 && self.view.step-index + 1 >= self.view.step-count;
+
+    // The card's focus goes with it, so the shell takes the keyboard back.
+    private property <bool> card-focused;
+    function act(kind: string) {
+        ShellGuide.event(kind, "");
+        if (!ShellGuide.spotlight.active) { ShellGuide.focus-serial += 1; }
+    }
+    changed shown => {
+        if (!self.shown && self.card-focused) {
+            self.card-focused = false;
+            ShellGuide.focus-serial += 1;
+        }
+    }
 
     visible: self.shown;
     width: 100%;
@@ -292,14 +331,14 @@ export component GuideSpotlightOverlay inherits Rectangle {
     background: transparent;
     accessible-role: none;
 
-    // 4-rect scrim cutout around the active anchor: target remains 100% interactive.
+    // 4-rect scrim cutout around the active anchor. It only dims: everything stays
+    // usable, so a person can skip ahead and the tour catches up.
     if root.shown && root.has-cutout: Rectangle {
         x: 0px;
         y: 0px;
         width: root.width;
         height: root.hole-y;
         background: Theme.backdrop;
-        TouchArea { }
     }
     if root.shown && root.has-cutout: Rectangle {
         x: 0px;
@@ -307,7 +346,6 @@ export component GuideSpotlightOverlay inherits Rectangle {
         width: root.width;
         height: max(0px, root.height - root.hole-b);
         background: Theme.backdrop;
-        TouchArea { }
     }
     if root.shown && root.has-cutout: Rectangle {
         x: 0px;
@@ -315,7 +353,6 @@ export component GuideSpotlightOverlay inherits Rectangle {
         width: root.hole-x;
         height: root.hole-h;
         background: Theme.backdrop;
-        TouchArea { }
     }
     if root.shown && root.has-cutout: Rectangle {
         x: root.hole-r;
@@ -323,7 +360,6 @@ export component GuideSpotlightOverlay inherits Rectangle {
         width: max(0px, root.width - root.hole-r);
         height: root.hole-h;
         background: Theme.backdrop;
-        TouchArea { }
     }
 
     // Accent ring framing the target cutout without blocking pointer events.
@@ -344,18 +380,25 @@ export component GuideSpotlightOverlay inherits Rectangle {
         width: root.width;
         height: root.height;
         background: Theme.backdrop;
-        TouchArea { }
     }
 
     // Non-focus-trapping floating step card.
     if root.shown: card := Rectangle {
-        private property <length> resolved-card-h: max(root.view.card-h, card-layout.preferred-height);
-        private property <length> raw-card-x: root.view.card-side == GuideCardSide.center ? (root.width - root.resolved-card-w) / 2 : root.view.card-x;
-        private property <length> raw-card-y: root.view.card-side == GuideCardSide.center ? (root.height - self.resolved-card-h) / 2 : root.view.card-y;
-        x: clamp(self.raw-card-x, root.card-margin, max(root.card-margin, root.width - root.resolved-card-w - root.card-margin));
-        y: clamp(self.raw-card-y, root.card-margin, max(root.card-margin, root.height - self.resolved-card-h - root.card-margin));
-        width: root.resolved-card-w;
-        height: self.resolved-card-h;
+        // The solver placed the card clear of the target; the card keeps
+        // exactly that rectangle and scrolls its text if it has to.
+        private property <length> chrome-h: card-header.preferred-height + card-footer.preferred-height + 1px
+            + 2 * Theme.space-4 + 3 * Theme.space-2;
+        private property <length> natural-h: self.chrome-h + card-body.preferred-height;
+        function measure() {
+            if (self.natural-h > 0px) { ShellGuide.card-measured(340, self.natural-h / 1px); }
+        }
+        init => { self.measure(); }
+        changed natural-h => { self.measure(); }
+        x: root.view.card-x;
+        y: root.view.card-y;
+        width: root.view.card-w;
+        height: root.view.card-h;
+        clip: true;
         background: Theme.color.surface;
         border-width: 1px;
         border-color: Theme.color.border-strong;
@@ -373,20 +416,21 @@ export component GuideSpotlightOverlay inherits Rectangle {
 
         card-keys := FocusScope {
             accessible-role: none;
+            changed has-focus => { root.card-focused = self.has-focus; }
             key-pressed(event) => {
                 if (event.text == Key.Escape) {
-                    ShellGuide.event("tour-cancel", "");
+                    root.act("tour-cancel");
                     return accept;
                 }
                 if (event.text == Key.LeftArrow && root.view.can-back) {
-                    ShellGuide.event("tour-back", "");
+                    root.act("tour-back");
                     return accept;
                 }
                 if (event.text == Key.RightArrow && root.view.can-next) {
                     if (root.view.kind == GuideStepKind.check) {
-                        ShellGuide.event("tour-check-confirm", "");
+                        root.act("tour-check-confirm");
                     } else {
-                        ShellGuide.event("tour-next", "");
+                        root.act("tour-next");
                     }
                     return accept;
                 }
@@ -399,7 +443,7 @@ export component GuideSpotlightOverlay inherits Rectangle {
                 alignment: start;
 
                 // Header row: tour title, progress counter, practice badge, close button.
-                HorizontalLayout {
+                card-header := HorizontalLayout {
                     spacing: Theme.space-2;
                     cross-axis-alignment: center;
                     if root.view.tour-title != "": Label {
@@ -426,53 +470,60 @@ export component GuideSpotlightOverlay inherits Rectangle {
                         icon: Icons.close;
                         icon-size: 14px;
                         label: "Close tour";
-                        clicked => { ShellGuide.event("tour-cancel", ""); }
+                        clicked => { root.act("tour-cancel"); }
                     }
                 }
 
-                // Step title and description.
-                if root.view.title != "": Label {
-                    text: root.view.title;
-                    font-size: 14px;
-                    font-weight: 650;
-                    color: Theme.color.text;
-                    overflow: elide;
-                }
-                if root.view.body != "": Paragraph {
-                    text: root.view.body;
-                    font-size: 12px;
-                    color: Theme.color.text;
-                }
+                card-scroll := FitScrollArea {
+                    height: max(0px, card.height - card.chrome-h);
+                    card-body := VerticalLayout {
+                        spacing: Theme.space-2;
+                        alignment: start;
+                        // Step title and description.
+                        if root.view.title != "": Label {
+                            text: root.view.title;
+                            font-size: 14px;
+                            font-weight: 650;
+                            color: Theme.color.text;
+                            overflow: elide;
+                        }
+                        if root.view.body != "": Paragraph {
+                            text: root.view.body;
+                            font-size: 12px;
+                            color: Theme.color.text;
+                        }
 
-                // Action prompt callout for learn-by-doing steps.
-                if root.view.kind == GuideStepKind.action && root.view.prompt != "": Banner {
-                    tone: BannerTone.accent;
-                    compact: true;
-                    show-icon: true;
-                    icon: Icons.sparkles;
-                    title: "Try it";
-                    body: root.view.prompt;
-                }
+                        // Action prompt callout for learn-by-doing steps.
+                        if root.view.kind == GuideStepKind.action && root.view.prompt != "": Banner {
+                            tone: BannerTone.accent;
+                            compact: true;
+                            show-icon: true;
+                            icon: Icons.sparkles;
+                            title: "Try it";
+                            body: root.view.prompt;
+                        }
 
-                // Check prompt callout for failure-check steps.
-                if root.view.kind == GuideStepKind.check && root.view.check-prompt != "": Banner {
-                    tone: BannerTone.warning;
-                    compact: true;
-                    show-icon: true;
-                    title: "Quick check";
-                    body: root.view.check-prompt;
+                        // Check prompt callout for failure-check steps.
+                        if root.view.kind == GuideStepKind.check && root.view.check-prompt != "": Banner {
+                            tone: BannerTone.warning;
+                            compact: true;
+                            show-icon: true;
+                            title: "Quick check";
+                            body: root.view.check-prompt;
+                        }
+                    }
                 }
 
                 // Footer controls.
                 Rectangle { height: 1px; background: Theme.color.border-subtle; }
-                HorizontalLayout {
+                card-footer := HorizontalLayout {
                     spacing: Theme.space-2;
                     cross-axis-alignment: center;
                     Button {
                         text: "Skip";
                         variant: ButtonVariant.ghost;
                         size: ControlSize.xs;
-                        clicked => { ShellGuide.event("tour-skip", ""); }
+                        clicked => { root.act("tour-skip"); }
                     }
                     Rectangle { horizontal-stretch: 1; }
                     Button {
@@ -480,20 +531,20 @@ export component GuideSpotlightOverlay inherits Rectangle {
                         variant: ButtonVariant.outline;
                         size: ControlSize.xs;
                         enabled: root.view.can-back;
-                        clicked => { ShellGuide.event("tour-back", ""); }
+                        clicked => { root.act("tour-back"); }
                     }
                     if root.view.kind == GuideStepKind.check: Button {
                         text: "Checked & continue";
                         variant: ButtonVariant.success;
                         size: ControlSize.xs;
-                        clicked => { ShellGuide.event("tour-check-confirm", ""); }
+                        clicked => { root.act("tour-check-confirm"); }
                     }
                     if root.view.kind != GuideStepKind.check: Button {
                         text: root.is-last ? "Done" : "Next";
                         variant: ButtonVariant.primary;
                         size: ControlSize.xs;
                         enabled: root.view.can-next;
-                        clicked => { ShellGuide.event("tour-next", ""); }
+                        clicked => { root.act("tour-next"); }
                     }
                 }
             }
@@ -744,7 +795,7 @@ export component GuideChecklistCard inherits Rectangle {
                     overflow: elide;
                 }
                 if ShellGuide.active-role-id != "": Badge {
-                    text: ShellGuide.active-role-id;
+                    text: ShellGuide.active-role-label;
                     tone: BadgeTone.accent;
                     compact: true;
                 }
@@ -796,13 +847,7 @@ export component GuideChecklistCard inherits Rectangle {
                         interactive: true;
                         card-padding: Theme.space-2;
                         label: item.title;
-                        clicked => {
-                            if (item.tour-id != "") {
-                                ShellGuide.event("start-tour", item.tour-id);
-                            } else if (item.action-id != "") {
-                                ShellGuide.event("run-action", item.action-id);
-                            }
-                        }
+                        clicked => { ShellGuide.event("open-checklist-item", item.id); }
                         HorizontalLayout {
                             spacing: Theme.space-2;
                             cross-axis-alignment: center;
@@ -1045,9 +1090,19 @@ export component GuideHelpDrawer inherits Rectangle {
                             size: ControlSize.sm;
                             full-width: true;
                             clicked => {
-                                ShellGuide.help-open = false;
+                                ShellGuide.event("close-help", "");
                                 ShellGuide.hub-open = true;
                                 ShellGuide.event("open-hub", "");
+                            }
+                        }
+                        if ShellGuide.checklist-total > 0: Button {
+                            text: "Checklist";
+                            variant: ButtonVariant.outline;
+                            size: ControlSize.sm;
+                            clicked => {
+                                ShellGuide.help-open = false;
+                                ShellGuide.event("close-help", "");
+                                ShellGuide.event("open-checklist", "");
                             }
                         }
                     }
@@ -1184,7 +1239,7 @@ export component GuideHubPanel inherits Rectangle {
                                 font-weight: 650;
                             }
                             if ShellGuide.active-role-id != "" && !ShellGuide.show-everything: Badge {
-                                text: ShellGuide.active-role-id;
+                                text: ShellGuide.active-role-label;
                                 tone: BadgeTone.accent;
                                 compact: true;
                             }
@@ -1541,8 +1596,17 @@ export component HonestEmptyState inherits Rectangle {
     callback primary-clicked();
     callback secondary-clicked();
     callback help-clicked();
+    /// Whose empty state to take from the guide manifest, when the texts above
+    /// are not set ("" uses the manifest's general ones).
+    in property <string> panel-id;
+    /// For short panels: no icon and less padding, so the actions stay in view.
+    in property <bool> compact: false;
 
+    private property <GuideEmptyStateView> spec: ShellGuide.available
+        ? ShellGuide.empty-state(self.kind, self.panel-id, ShellGuide.locale) : {};
+    private property <string> resolved-topic: self.topic-id != "" ? self.topic-id : self.anchor-id == "" ? self.spec.topic-id : "";
     private property <string> resolved-title: self.title != "" ? self.title
+        : self.spec.title != "" ? self.spec.title
         : self.kind == GuideEmptyKind.not-configured ? "Not set up yet"
         : self.kind == GuideEmptyKind.filtered-empty ? "No matches for this filter"
         : self.kind == GuideEmptyKind.permission-limited ? "Access limited"
@@ -1555,9 +1619,9 @@ export component HonestEmptyState inherits Rectangle {
         : self.kind == GuideEmptyKind.filtered-empty ? Theme.color.warning.with-alpha(0.4)
         : self.kind == GuideEmptyKind.permission-limited ? Theme.color.danger.with-alpha(0.4)
         : Theme.color.border;
-    private property <color> surface-tint: self.kind == GuideEmptyKind.not-configured ? Theme.color.accent-subtle.with-alpha(0.4)
-        : self.kind == GuideEmptyKind.filtered-empty ? Theme.color.warning-subtle.with-alpha(0.45)
-        : self.kind == GuideEmptyKind.permission-limited ? Theme.color.danger-subtle.with-alpha(0.45)
+    private property <color> surface-tint: self.kind == GuideEmptyKind.not-configured ? Theme.color.accent-subtle.transparentize(0.6)
+        : self.kind == GuideEmptyKind.filtered-empty ? Theme.color.warning-subtle.transparentize(0.55)
+        : self.kind == GuideEmptyKind.permission-limited ? Theme.color.danger-subtle.transparentize(0.55)
         : transparent;
     private property <BadgeTone> badge-tone: self.kind == GuideEmptyKind.not-configured ? BadgeTone.accent
         : self.kind == GuideEmptyKind.filtered-empty ? BadgeTone.warning
@@ -1568,7 +1632,7 @@ export component HonestEmptyState inherits Rectangle {
         : self.kind == GuideEmptyKind.permission-limited ? "Restricted"
         : "Empty";
     private property <string> resolved-help: self.help-label != "" ? self.help-label
-        : (self.topic-id != "" || self.anchor-id != "") ? "Show me"
+        : (self.resolved-topic != "" || self.anchor-id != "") ? "Show me"
         : "";
 
     border-radius: Theme.radius-lg;
@@ -1584,12 +1648,23 @@ export component HonestEmptyState inherits Rectangle {
         width: root.width;
         icon: root.resolved-icon;
         title: root.resolved-title;
-        description: root.description;
-        primary-action: root.primary-action;
-        secondary-action: root.secondary-action;
+        description: root.description != "" ? root.description : root.spec.description;
+        primary-action: root.primary-action != "" ? root.primary-action : root.spec.primary-label;
+        secondary-action: root.secondary-action != "" ? root.secondary-action : root.spec.secondary-label;
+        compact: root.compact;
         dashed: root.kind == GuideEmptyKind.no-data-yet;
-        primary-clicked => { root.primary-clicked(); }
-        secondary-clicked => { root.secondary-clicked(); }
+        primary-clicked => {
+            root.primary-clicked();
+            if (root.primary-action == "" && root.spec.primary-action-id != "") {
+                ShellGuide.event("run-action", root.spec.primary-action-id);
+            }
+        }
+        secondary-clicked => {
+            root.secondary-clicked();
+            if (root.secondary-action == "" && root.spec.secondary-action-id != "") {
+                ShellGuide.event("run-action", root.spec.secondary-action-id);
+            }
+        }
 
         HorizontalLayout {
             alignment: center;
@@ -1607,8 +1682,8 @@ export component HonestEmptyState inherits Rectangle {
                     root.help-clicked();
                     if (root.anchor-id != "") {
                         ShellGuide.event("show-me", root.anchor-id);
-                    } else if (root.topic-id != "") {
-                        ShellGuide.event("open-topic", root.topic-id);
+                    } else if (root.resolved-topic != "") {
+                        ShellGuide.event("open-topic", root.resolved-topic);
                     }
                 }
             }

@@ -610,6 +610,7 @@ impl<W: crate::ShellWindow> HostedWindow for ShellHostedWindow<W> {
         self.window.show().map_err(|error| error.to_string())
     }
     fn close(&self) {
+        self.window.notify_closed();
         let _ = self.window.hide();
     }
     fn position(&self) -> (f64, f64) {

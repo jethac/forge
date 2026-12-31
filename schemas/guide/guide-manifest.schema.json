@@ -282,7 +282,11 @@
         },
         "title": { "$ref": "#/$defs/localizedText" },
         "description": { "$ref": "#/$defs/localizedText" },
-        "practice_allowed": { "type": "boolean", "default": false },
+        "practice_allowed": {
+          "type": "boolean",
+          "default": false,
+          "description": "Runs the tour in practice mode however it is started: real jobs are blocked and changes are restored on exit."
+        },
         "steps": {
           "type": "array",
           "minItems": 1,

@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::docking::{DockController, DockEvent, DockLayout, DockLayoutLibrary};
 use crate::preferences::PreferenceStore;
 
 use super::anchors::{AnchorRect, AnchorRegistry};
@@ -21,8 +22,13 @@ pub const DEFAULT_WINDOW_ID: &str = "main";
 /// Default window size fallback when a host has not reported window dimensions.
 pub const DEFAULT_WINDOW_SIZE: (f32, f32) = (1280.0, 800.0);
 /// Banner copy shown while a practice-mode tour is active.
+/// The least of a target that must be visible to point at it, in pixels.
+const MIN_VISIBLE_TARGET: f32 = 12.0;
 pub const DEFAULT_PRACTICE_BANNER: &str =
     "Practice mode — changes made during this lesson are discarded when you exit.";
+/// Shown in the practice banner after a blocked action.
+pub const BLOCKED_PRACTICE_BANNER: &str =
+    "That action is off during practice. Exit practice to use it.";
 
 /// View projection of a role option (mirrors Slint `GuideRoleOption`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -150,6 +156,7 @@ pub struct GuideView {
     pub locale: String,
     pub active_panel_id: String,
     pub active_role_id: String,
+    pub active_role_label: String,
     pub practice_active: bool,
     pub practice_banner: String,
     pub show_everything: bool,
@@ -179,6 +186,42 @@ pub struct GuideView {
 /// Consumer sink receiving updated [`GuideView`] snapshots (analogous to `DockSink`).
 pub trait GuideSink {
     fn publish(&self, view: &GuideView);
+    /// Runs an application action through the window's command catalogue.
+    /// Returns `false` when the sink has no window to run it in.
+    fn run_action(&self, _action_id: &str) -> bool {
+        false
+    }
+    /// Asks every mounted anchor to report again. Returns `false` when the
+    /// sink has no anchors that can answer.
+    fn refresh_anchors(&self, _serial: i32) -> bool {
+        false
+    }
+}
+
+/// The event the shell records when a person opens the help drawer.
+pub const EVENT_HELP_OPENED: &str = "shell.help_opened";
+/// The event the shell records when a person opens the docking layouts panel.
+pub const EVENT_LAYOUTS_OPENED: &str = "shell.layouts_opened";
+/// The event the shell records when a person opens the command palette.
+pub const EVENT_PALETTE_OPENED: &str = "shell.palette_opened";
+/// Events every window reports without application wiring.
+pub const SHELL_EVENTS: [&str; 3] = [
+    EVENT_HELP_OPENED,
+    EVENT_LAYOUTS_OPENED,
+    EVENT_PALETTE_OPENED,
+];
+
+/// How long mounted anchors get to answer a refresh before the rest are
+/// treated as unmounted.
+const ANCHOR_REFRESH_GRACE: std::time::Duration = std::time::Duration::from_millis(80);
+/// How often anchors are re-checked while a spotlight is showing.
+const ANCHOR_REFRESH_INTERVAL: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// One attached native window.
+struct WindowSink {
+    window_id: String,
+    sink: Rc<dyn GuideSink>,
+    last: Option<GuideView>,
 }
 
 /// No-op sink for headless tests and callers that poll [`GuideController::view`].
@@ -238,7 +281,23 @@ type WindowSizeProvider = Rc<dyn Fn(&str) -> (f32, f32)>;
 struct GuideState {
     manifest: GuideManifest,
     persistence: Option<GuidePersistence>,
-    sink: Box<dyn GuideSink>,
+    sinks: Vec<WindowSink>,
+    docks: BTreeMap<String, DockController>,
+    /// Layouts roles select by `layout_id`.
+    role_layouts: BTreeMap<String, DockLayout>,
+    /// The layout in place before the first role layout, for "show everything".
+    layout_before_role: Option<DockLayout>,
+    /// Every dock as it was when practice started.
+    practice_docks: Vec<(String, DockLayoutLibrary)>,
+    /// The window help, hub, checklist and first-run show in.
+    surface_window: String,
+    /// The window whose event is being handled.
+    event_window: Option<String>,
+    /// The panel last used in each window.
+    window_panels: BTreeMap<String, String>,
+    checklist_after_tour: bool,
+    anchor_serial: i32,
+    anchor_refresh_pending: bool,
     practice_hook: Rc<dyn PracticeHook>,
     action_callback: Option<ActionCallback>,
     role_layout_callback: Option<RoleLayoutCallback>,
@@ -272,7 +331,7 @@ pub struct GuideController {
 impl GuideController {
     /// Creates an in-memory controller without persistence.
     pub fn new(manifest: GuideManifest, sink: impl GuideSink + 'static) -> Self {
-        Self::build(manifest, None, Box::new(sink))
+        Self::build(manifest, None, Rc::new(sink))
     }
 
     /// Creates a controller backed by `store` using namespace `"forge.guide"` version `1`.
@@ -282,7 +341,7 @@ impl GuideController {
         sink: impl GuideSink + 'static,
     ) -> Self {
         let persistence = GuidePersistence::new(store);
-        Self::build(manifest, Some(persistence), Box::new(sink))
+        Self::build(manifest, Some(persistence), Rc::new(sink))
     }
 
     /// Creates a controller backed by an explicit [`GuidePersistence`] adapter.
@@ -291,13 +350,13 @@ impl GuideController {
         persistence: GuidePersistence,
         sink: impl GuideSink + 'static,
     ) -> Self {
-        Self::build(manifest, Some(persistence), Box::new(sink))
+        Self::build(manifest, Some(persistence), Rc::new(sink))
     }
 
     fn build(
         manifest: GuideManifest,
         persistence: Option<GuidePersistence>,
-        sink: Box<dyn GuideSink>,
+        sink: Rc<dyn GuideSink>,
     ) -> Self {
         let progress = persistence
             .as_ref()
@@ -309,7 +368,21 @@ impl GuideController {
         let mut state = GuideState {
             manifest,
             persistence,
-            sink,
+            sinks: vec![WindowSink {
+                window_id: DEFAULT_WINDOW_ID.to_owned(),
+                sink,
+                last: None,
+            }],
+            docks: BTreeMap::new(),
+            role_layouts: BTreeMap::new(),
+            layout_before_role: None,
+            practice_docks: Vec::new(),
+            surface_window: DEFAULT_WINDOW_ID.to_owned(),
+            event_window: None,
+            window_panels: BTreeMap::new(),
+            checklist_after_tour: false,
+            anchor_serial: 0,
+            anchor_refresh_pending: false,
             practice_hook: Rc::new(NoopPracticeHook),
             action_callback: None,
             role_layout_callback: None,
@@ -449,13 +522,104 @@ impl GuideController {
     /// Sets the preferred default window ID when resolving anchors across windows.
     pub fn set_default_window_id(&self, window_id: impl Into<String>) {
         let mut state = self.state.borrow_mut();
-        state.default_window_id = window_id.into();
+        let window_id = window_id.into();
+        let old = std::mem::replace(&mut state.default_window_id, window_id.clone());
+        if state.surface_window == old {
+            state.surface_window = window_id.clone();
+        }
+        for entry in &mut state.sinks {
+            if entry.window_id == old {
+                entry.window_id = window_id.clone();
+            }
+        }
         state.publish();
+    }
+
+    /// Adds a native window. Tours, beacons and the practice banner follow
+    /// their targets into it; help, hub and checklist open where they are asked for.
+    pub fn attach_window(&self, window_id: &str, sink: impl GuideSink + 'static) {
+        let mut state = self.state.borrow_mut();
+        state.sinks.retain(|entry| entry.window_id != window_id);
+        state.sinks.push(WindowSink {
+            window_id: window_id.to_owned(),
+            sink: Rc::new(sink),
+            last: None,
+        });
+        state.publish();
+    }
+
+    /// Forgets a closed window: its anchors, dock and size. Anything shown in
+    /// it moves to the default window.
+    pub fn detach_window(&self, window_id: &str) {
+        let mut state = self.state.borrow_mut();
+        if window_id != state.default_window_id {
+            state.sinks.retain(|entry| entry.window_id != window_id);
+        }
+        state.docks.remove(window_id);
+        state.window_sizes.remove(window_id);
+        state.window_panels.remove(window_id);
+        state.anchors.clear_window(window_id);
+        if state.surface_window == window_id {
+            state.surface_window = state.default_window_id.clone();
+        }
+        state.publish();
+    }
+
+    /// The attached windows, in the order they were attached.
+    pub fn window_ids(&self) -> Vec<String> {
+        let state = self.state.borrow();
+        state.sinks.iter().map(|e| e.window_id.clone()).collect()
+    }
+
+    /// Connects a window's docking workspace. Role layouts apply to it, tour
+    /// steps bring their panel to the front of its tabs, targets are clipped
+    /// to the panel that shows them, and practice restores its layout.
+    pub fn attach_dock(&self, window_id: &str, dock: &DockController) {
+        let mut state = self.state.borrow_mut();
+        state.docks.insert(window_id.to_owned(), dock.clone());
+        state.publish();
+    }
+
+    /// Registers the layout a role's `layout_id` selects.
+    pub fn add_role_layout(&self, layout_id: impl Into<String>, layout: DockLayout) {
+        let mut state = self.state.borrow_mut();
+        state.role_layouts.insert(layout_id.into(), layout);
+    }
+
+    /// Layout ids a role can select: registered ones and the layouts the
+    /// person has saved by name.
+    pub fn layout_ids(&self) -> BTreeSet<String> {
+        let state = self.state.borrow();
+        let mut ids: BTreeSet<String> = state.role_layouts.keys().cloned().collect();
+        if let Some(dock) = state.docks.get(&state.default_window_id) {
+            ids.extend(dock.library().layouts.into_keys());
+        }
+        ids
+    }
+
+    /// The anchors a person can see now, clipped to the panels that show
+    /// them. Hidden tabs and anything scrolled away are left out.
+    pub fn visible_anchors(&self) -> Vec<AnchorRect> {
+        let state = self.state.borrow();
+        state
+            .anchors
+            .all()
+            .into_iter()
+            .filter_map(|rect| state.visible_part(rect, state.panel_of_anchor(&rect.anchor_id)))
+            .collect()
+    }
+
+    /// Panels registered with the attached docks.
+    pub fn panel_ids(&self) -> BTreeSet<String> {
+        let state = self.state.borrow();
+        state.docks.values().flat_map(|d| d.panel_ids()).collect()
     }
 
     /// Registers or updates an anchor reported by a window.
     pub fn report_anchor(&self, rect: AnchorRect) {
         let mut state = self.state.borrow_mut();
+        let serial = state.anchor_serial;
+        state.anchors.mark_seen(&rect.window_id, &rect.anchor_id, serial);
         state.anchors.register(rect);
         state.publish();
     }
@@ -499,21 +663,231 @@ impl GuideController {
         }
     }
 
-    /// Attempts to execute `action_id` through the host callback.
+    /// Runs `action_id` for the guide: through the callback set with
+    /// [`set_action_callback`](Self::set_action_callback), or else through the
+    /// command catalogue of the window the request came from.
     ///
-    /// Returns `false` if blocked by active practice mode.
+    /// Returns `false` if practice mode blocks it or nothing could run it.
     pub fn run_action(&self, action_id: &str) -> bool {
-        let callback = {
-            let state = self.state.borrow();
-            if state.practice_active && state.practice_hook.is_action_blocked(action_id) {
-                return false;
-            }
-            state.action_callback.clone()
-        };
-        if let Some(cb) = callback {
-            cb(action_id);
+        if self.block_action(action_id) {
+            return false;
         }
+        let (callback, sink) = {
+            let state = self.state.borrow();
+            let window = state.event_window.as_ref().unwrap_or(&state.default_window_id);
+            let sink = state
+                .sinks
+                .iter()
+                .find(|entry| entry.window_id == *window)
+                .or_else(|| state.sinks.first())
+                .map(|entry| entry.sink.clone());
+            (state.action_callback.clone(), sink)
+        };
+        if let Some(callback) = callback {
+            callback(action_id);
+            return true;
+        }
+        sink.is_some_and(|sink| sink.run_action(action_id))
+    }
+
+    /// Whether practice mode turns `action_id` off. When it does, the practice
+    /// banner says so, so a blocked control never looks broken.
+    pub fn block_action(&self, action_id: &str) -> bool {
+        if !self.is_action_blocked(action_id) {
+            return false;
+        }
+        let mut state = self.state.borrow_mut();
+        state.practice_banner = BLOCKED_PRACTICE_BANNER.to_owned();
+        state.publish();
         true
+    }
+
+    /// Makes `panel_id` the panel in use in `window_id`: help describes it and
+    /// "visit this panel" checklist items complete.
+    pub fn set_active_panel(&self, window_id: &str, panel_id: &str) {
+        self.activate_panel(window_id, panel_id, true);
+    }
+
+    /// Makes `panel_id` the panel help describes in `window_id`, because the
+    /// pointer rests over it. That is not a visit: no checklist item completes.
+    pub fn hover_panel(&self, window_id: &str, panel_id: &str) {
+        self.activate_panel(window_id, panel_id, false);
+    }
+
+    fn activate_panel(&self, window_id: &str, panel_id: &str, visit: bool) {
+        let mut state = self.state.borrow_mut();
+        let current = state.active_panel_id == panel_id
+            && state.window_panels.get(window_id).map(String::as_str) == Some(panel_id);
+        if current && !visit {
+            return;
+        }
+        state
+            .window_panels
+            .insert(window_id.to_owned(), panel_id.to_owned());
+        state.active_panel_id = panel_id.to_owned();
+        let matched: Vec<String> = state
+            .manifest
+            .checklist
+            .iter()
+            .filter(|item| visit && item.complete_on_panel.as_deref() == Some(panel_id))
+            .map(|item| item.id.clone())
+            .collect();
+        let mut changed = false;
+        for id in matched {
+            changed |= state.progress.completed_checklist.insert(id);
+        }
+        if changed {
+            state.persist();
+        }
+        if changed || !current {
+            state.publish();
+        }
+    }
+
+    /// Dispatches an event raised by `window_id`'s own guide components.
+    pub fn handle_window_event(&self, window_id: &str, kind: &str, arg: &str) -> bool {
+        let previous = {
+            let mut state = self.state.borrow_mut();
+            // Asking for a surface in another window brings it there.
+            if matches!(
+                kind,
+                "open-help" | "toggle-help" | "open-hub" | "toggle-hub" | "open-checklist"
+                    | "toggle-checklist" | "open-first-run"
+            ) && state.surface_window != window_id
+            {
+                state.surface_window = window_id.to_owned();
+                match kind {
+                    "toggle-help" => state.help_open = false,
+                    "toggle-hub" => state.hub_open = false,
+                    "toggle-checklist" => state.checklist_open = false,
+                    _ => {}
+                }
+            }
+            state.event_window.replace(window_id.to_owned())
+        };
+        let handled = if kind == "set-active-panel" {
+            self.set_active_panel(window_id, arg);
+            true
+        } else if kind == "hover-panel" {
+            self.hover_panel(window_id, arg);
+            true
+        } else {
+            self.handle_event(kind, arg)
+        };
+        self.state.borrow_mut().event_window = previous;
+        handled
+    }
+
+    /// Ends practice for `tour_id`: docks return to the layouts they had, then
+    /// the application discards its own changes.
+    fn leave_practice(&self, tour_id: &str) {
+        let (hook, docks) = {
+            let mut state = self.state.borrow_mut();
+            let saved = std::mem::take(&mut state.practice_docks);
+            let docks: Vec<(DockController, DockLayoutLibrary)> = saved
+                .into_iter()
+                .filter_map(|(id, library)| Some((state.docks.get(&id)?.clone(), library)))
+                .collect();
+            (state.practice_hook.clone(), docks)
+        };
+        hook.exit_sandbox_discard(tour_id);
+        for (dock, library) in docks {
+            dock.restore_library(library);
+        }
+    }
+
+    /// Brings the panel of the current target to the front of its tabs and
+    /// re-checks which anchors are still mounted.
+    fn follow_target(&self) {
+        let (panel, dock) = {
+            let state = self.state.borrow();
+            let panel = state.target_panel();
+            let dock = panel.as_deref().and_then(|panel| {
+                state
+                    .docks
+                    .values()
+                    .find(|dock| dock.owned_panel_ids().iter().any(|id| id == panel))
+                    .cloned()
+            });
+            (panel, dock)
+        };
+        if let (Some(panel), Some(dock)) = (panel, dock) {
+            if dock.maximized().is_some_and(|id| id != panel) {
+                dock.handle(DockEvent::Restore);
+            }
+            let hidden = dock
+                .view()
+                .panels
+                .iter()
+                .any(|view| view.id == panel && !view.visible);
+            if hidden {
+                let _ = dock.activate(&panel);
+                self.state.borrow_mut().publish();
+            }
+        }
+        self.refresh_anchors();
+    }
+
+    /// Asks mounted anchors to report again and drops the ones that do not:
+    /// Slint has no callback for an element going away.
+    pub fn refresh_anchors(&self) {
+        let (serial, sinks) = {
+            let mut state = self.state.borrow_mut();
+            if state.anchor_refresh_pending {
+                return;
+            }
+            state.anchor_serial = state.anchor_serial.wrapping_add(1);
+            let sinks: Vec<(String, Rc<dyn GuideSink>)> = state
+                .sinks
+                .iter()
+                .map(|entry| (entry.window_id.clone(), entry.sink.clone()))
+                .collect();
+            (state.anchor_serial, sinks)
+        };
+        let asked: Vec<String> = sinks
+            .into_iter()
+            .filter(|(_, sink)| sink.refresh_anchors(serial))
+            .map(|(id, _)| id)
+            .collect();
+        if asked.is_empty() {
+            return;
+        }
+        self.state.borrow_mut().anchor_refresh_pending = true;
+        let weak = Rc::downgrade(&self.state);
+        slint::Timer::single_shot(ANCHOR_REFRESH_GRACE, move || {
+            let Some(state) = weak.upgrade() else { return };
+            GuideController { state }.finish_anchor_refresh(&asked, serial);
+        });
+    }
+
+    fn finish_anchor_refresh(&self, windows: &[String], serial: i32) {
+        let (left_practice, showing) = {
+            let mut state = self.state.borrow_mut();
+            state.anchor_refresh_pending = false;
+            for window in windows {
+                state.anchors.drop_unseen(window, serial);
+            }
+            let exit = state.skip_missing_target();
+            state.publish();
+            (exit, state.active_tour.is_some() || state.show_me.is_some())
+        };
+        if let Some(tour_id) = left_practice {
+            self.leave_practice(&tour_id);
+        }
+        if showing {
+            let weak = Rc::downgrade(&self.state);
+            slint::Timer::single_shot(ANCHOR_REFRESH_INTERVAL, move || {
+                let Some(state) = weak.upgrade() else { return };
+                let controller = GuideController { state };
+                let showing = {
+                    let state = controller.state.borrow();
+                    state.active_tour.is_some() || state.show_me.is_some()
+                };
+                if showing {
+                    controller.refresh_anchors();
+                }
+            });
+        }
     }
 
     /// Records that the application executed `action_id`.
@@ -524,6 +898,7 @@ impl GuideController {
         if action_id.trim().is_empty() {
             return;
         }
+        let before = self.state.borrow().target_key();
         let mut exit_practice_tour = None;
         let mut changed = false;
         {
@@ -554,8 +929,9 @@ impl GuideController {
             state.publish();
         }
         if let Some(tour_id) = exit_practice_tour {
-            self.state.borrow().practice_hook.exit_sandbox_discard(&tour_id);
+            self.leave_practice(&tour_id);
         }
+        self.after_target_change(before);
     }
 
     /// Records a real application domain event `event_id`.
@@ -567,10 +943,15 @@ impl GuideController {
         if event_id.trim().is_empty() {
             return;
         }
+        let before = self.state.borrow().target_key();
         let mut exit_practice_tour = None;
         {
             let mut state = self.state.borrow_mut();
-            state.progress.seen_events.insert(event_id.to_owned());
+            // Only events the manifest names are kept, so an application
+            // event can never put anything else in the stored progress.
+            if state.manifest.references_event(event_id) {
+                state.progress.seen_events.insert(event_id.to_owned());
+            }
 
             // Event-driven checklist milestones.
             let matched_items: Vec<String> = state
@@ -592,8 +973,9 @@ impl GuideController {
             state.publish();
         }
         if let Some(tour_id) = exit_practice_tour {
-            self.state.borrow().practice_hook.exit_sandbox_discard(&tour_id);
+            self.leave_practice(&tour_id);
         }
+        self.after_target_change(before);
     }
 
     /// Clears only persisted guide progress and reopens clean defaults.
@@ -622,7 +1004,7 @@ impl GuideController {
             practice_tour
         };
         if let Some(tour_id) = exit_practice_tour {
-            self.state.borrow().practice_hook.exit_sandbox_discard(&tour_id);
+            self.leave_practice(&tour_id);
         }
     }
 
@@ -630,11 +1012,47 @@ impl GuideController {
     ///
     /// Returns `true` if `kind` was recognized and handled.
     pub fn handle_event(&self, kind: &str, arg: &str) -> bool {
+        let before = self.state.borrow().target_key();
+        let handled = self.dispatch_event(kind, arg);
+        self.after_target_change(before);
+        handled
+    }
+
+    fn after_target_change(&self, before: Option<String>) {
+        let after = self.state.borrow().target_key();
+        if after.is_some() && after != before {
+            self.follow_target();
+        }
+    }
+
+    /// Applies the layout registered (or saved by the person) under `layout_id`.
+    fn apply_role_layout(&self, layout_id: &str) {
+        let (dock, layout) = {
+            let mut state = self.state.borrow_mut();
+            let Some(dock) = state.docks.get(&state.default_window_id).cloned() else {
+                return;
+            };
+            let library = dock.library();
+            let saved = library.layouts.get(layout_id).cloned();
+            let Some(layout) = saved.or_else(|| state.role_layouts.get(layout_id).cloned()) else {
+                return;
+            };
+            state.layout_before_role.get_or_insert(library.current);
+            (dock, layout)
+        };
+        dock.apply_layout(&layout);
+    }
+
+    fn dispatch_event(&self, kind: &str, arg: &str) -> bool {
         match kind {
             "open-help" => {
-                let mut state = self.state.borrow_mut();
-                state.help_open = true;
-                state.publish();
+                {
+                    let mut state = self.state.borrow_mut();
+                    state.choose_help_panel(arg);
+                    state.help_open = true;
+                    state.publish();
+                }
+                self.record_event(EVENT_HELP_OPENED);
                 true
             }
             "close-help" => {
@@ -644,10 +1062,38 @@ impl GuideController {
                 true
             }
             "toggle-help" => {
-                let mut state = self.state.borrow_mut();
-                state.help_open = !state.help_open;
-                state.publish();
+                if !self.state.borrow().help_open {
+                    return self.handle_event("open-help", arg);
+                }
+                self.handle_event("close-help", "")
+            }
+            "record-action" => {
+                self.record_action(arg);
                 true
+            }
+            "record-event" => {
+                self.record_event(arg);
+                true
+            }
+            "open-checklist-item" => {
+                let (tour, action, panel) = {
+                    let state = self.state.borrow();
+                    let Some(item) = state.manifest.checklist_item(arg) else {
+                        return false;
+                    };
+                    (item.tour_id.clone(), item.action_id.clone(), item.panel_id.clone())
+                };
+                if let Some(tour) = tour {
+                    self.handle_event("start-tour", &tour)
+                } else if let Some(action) = action {
+                    self.run_action(&action)
+                } else if let Some(panel) = panel {
+                    let docks: Vec<DockController> =
+                        self.state.borrow().docks.values().cloned().collect();
+                    docks.iter().any(|dock| dock.activate(&panel).is_ok())
+                } else {
+                    false
+                }
             }
             "open-hub" => {
                 let mut state = self.state.borrow_mut();
@@ -695,6 +1141,7 @@ impl GuideController {
                 let mut state = self.state.borrow_mut();
                 state.first_run_open = false;
                 state.progress.first_run_seen = true;
+                state.checklist_open = !state.manifest.checklist.is_empty();
                 state.persist();
                 state.publish();
                 true
@@ -704,6 +1151,7 @@ impl GuideController {
                     let mut state = self.state.borrow_mut();
                     state.first_run_open = false;
                     state.progress.first_run_seen = true;
+                    state.checklist_open = !state.manifest.checklist.is_empty();
                     let role_id = if !arg.is_empty() {
                         Some(arg)
                     } else {
@@ -767,29 +1215,43 @@ impl GuideController {
                     state.persist();
                     state.publish();
                 }
+                self.apply_role_layout(&selected_layout);
                 if let Some(cb) = layout_cb {
                     cb(arg, &selected_layout);
                 }
                 true
             }
             "show-everything" => {
-                let mut state = self.state.borrow_mut();
-                let value = match arg {
-                    "" | "true" | "1" => true,
-                    "false" | "0" => false,
-                    _ => !state.progress.show_everything,
+                let (restore, dock) = {
+                    let mut state = self.state.borrow_mut();
+                    let value = match arg {
+                        "" | "true" | "1" => true,
+                        "false" | "0" => false,
+                        _ => !state.progress.show_everything,
+                    };
+                    state.progress.show_everything = value;
+                    state.persist();
+                    state.publish();
+                    let restore = value.then(|| state.layout_before_role.take()).flatten();
+                    (restore, state.docks.get(&state.default_window_id).cloned())
                 };
-                state.progress.show_everything = value;
-                state.persist();
-                state.publish();
+                if let (Some(layout), Some(dock)) = (restore, dock) {
+                    dock.apply_layout(&layout);
+                }
                 true
             }
             "start-tour" => {
+                let practised = match self.state.borrow().manifest.tour(arg) {
+                    Some(tour) => tour.practice_allowed,
+                    None => return false,
+                };
+                // Every button that starts a lesson sends this, so a practice
+                // lesson can never run against the person's real work.
+                if practised {
+                    return self.handle_event("start-practice", arg);
+                }
                 let exit_practice_tour = {
                     let mut state = self.state.borrow_mut();
-                    if state.manifest.tour(arg).is_none() {
-                        return false;
-                    }
                     let old_practice = if state.practice_active {
                         state.active_tour.as_ref().map(|t| t.tour_id.clone())
                     } else {
@@ -802,7 +1264,7 @@ impl GuideController {
                     old_practice
                 };
                 if let Some(tour_id) = exit_practice_tour {
-                    self.state.borrow().practice_hook.exit_sandbox_discard(&tour_id);
+                    self.leave_practice(&tour_id);
                 }
                 true
             }
@@ -817,15 +1279,30 @@ impl GuideController {
                 if !allowed {
                     return false;
                 }
+                // A lesson already being practised ends (and restores) first.
+                if self.is_practice_active() {
+                    self.handle_event("exit-practice", "");
+                }
                 if hook.enter_sandbox(arg).is_err() {
                     return false;
                 }
-                let mut state = self.state.borrow_mut();
-                state.practice_active = true;
-                state.practice_banner = DEFAULT_PRACTICE_BANNER.to_owned();
-                state.start_tour_internal(arg, true);
-                state.publish();
-                true
+                let started = {
+                    let mut state = self.state.borrow_mut();
+                    state.practice_docks = state
+                        .docks
+                        .iter()
+                        .map(|(id, dock)| (id.clone(), dock.library()))
+                        .collect();
+                    state.practice_active = true;
+                    state.practice_banner = DEFAULT_PRACTICE_BANNER.to_owned();
+                    state.start_tour_internal(arg, true);
+                    state.publish();
+                    state.active_tour.is_some()
+                };
+                if !started {
+                    self.leave_practice(arg);
+                }
+                started
             }
             "exit-practice" => {
                 let exit_tour = {
@@ -841,7 +1318,7 @@ impl GuideController {
                     if was_practice { tour_id } else { None }
                 };
                 if let Some(tour_id) = exit_tour {
-                    self.state.borrow().practice_hook.exit_sandbox_discard(&tour_id);
+                    self.leave_practice(&tour_id);
                 }
                 true
             }
@@ -858,7 +1335,7 @@ impl GuideController {
                     exit
                 };
                 if let Some(tour_id) = exit_practice_tour {
-                    self.state.borrow().practice_hook.exit_sandbox_discard(&tour_id);
+                    self.leave_practice(&tour_id);
                 }
                 true
             }
@@ -876,7 +1353,7 @@ impl GuideController {
                     exit
                 };
                 if let Some(tour_id) = exit_practice_tour {
-                    self.state.borrow().practice_hook.exit_sandbox_discard(&tour_id);
+                    self.leave_practice(&tour_id);
                 }
                 true
             }
@@ -896,7 +1373,7 @@ impl GuideController {
                     practice_tour
                 };
                 if let Some(tour_id) = exit_practice_tour {
-                    self.state.borrow().practice_hook.exit_sandbox_discard(&tour_id);
+                    self.leave_practice(&tour_id);
                 }
                 true
             }
@@ -908,7 +1385,7 @@ impl GuideController {
                     exit
                 };
                 if let Some(tour_id) = exit_practice_tour {
-                    self.state.borrow().practice_hook.exit_sandbox_discard(&tour_id);
+                    self.leave_practice(&tour_id);
                 }
                 true
             }
@@ -917,6 +1394,10 @@ impl GuideController {
                 true
             }
             "show-me" => {
+                // Pointing at something else ends a lesson, and its sandbox.
+                if self.is_practice_active() {
+                    self.handle_event("exit-practice", "");
+                }
                 let mut state = self.state.borrow_mut();
                 let Some(rect) = state
                     .anchors
@@ -996,25 +1477,11 @@ impl GuideController {
                 true
             }
             "set-active-panel" => {
-                let mut state = self.state.borrow_mut();
-                state.active_panel_id = arg.to_owned();
-                let matched_items: Vec<String> = state
-                    .manifest
-                    .checklist
-                    .iter()
-                    .filter(|item| item.complete_on_panel.as_deref() == Some(arg))
-                    .map(|item| item.id.clone())
-                    .collect();
-                let mut changed = false;
-                for id in matched_items {
-                    if state.progress.completed_checklist.insert(id) {
-                        changed = true;
-                    }
-                }
-                if changed {
-                    state.persist();
-                }
-                state.publish();
+                let window = {
+                    let state = self.state.borrow();
+                    state.event_window.clone().unwrap_or_else(|| state.default_window_id.clone())
+                };
+                self.set_active_panel(&window, arg);
                 true
             }
             _ => false,
@@ -1026,6 +1493,138 @@ impl GuideState {
     fn persist(&self) {
         if let Some(persistence) = &self.persistence {
             let _ = persistence.save(&self.progress);
+        }
+    }
+
+    /// Identifies what the spotlight points at, to notice when it moves on.
+    fn target_key(&self) -> Option<String> {
+        if let Some(show_me) = &self.show_me {
+            return Some(format!("show-me/{}", show_me.anchor_id));
+        }
+        self.active_tour
+            .as_ref()
+            .map(|tour| format!("tour/{}/{}", tour.tour_id, tour.step_index))
+    }
+
+    fn active_step(&self) -> Option<&super::manifest::TourStepSpec> {
+        let active = self.active_tour.as_ref()?;
+        self.manifest.tour(&active.tour_id)?.steps.get(active.step_index)
+    }
+
+    /// The panel that holds the spotlight's target, as the manifest places it.
+    fn target_panel(&self) -> Option<String> {
+        if let Some(show_me) = &self.show_me {
+            return self.panel_of_anchor(&show_me.anchor_id).map(str::to_owned);
+        }
+        self.active_step()?.panel_id.clone()
+    }
+
+    fn panel_of_anchor(&self, anchor_id: &str) -> Option<&str> {
+        self.manifest
+            .tours
+            .iter()
+            .flat_map(|tour| &tour.steps)
+            .find(|step| step.anchor_id.as_deref() == Some(anchor_id) && step.panel_id.is_some())
+            .and_then(|step| step.panel_id.as_deref())
+    }
+
+    /// The part of `rect` a person can see: clipped to the panel that shows
+    /// it. `None` when the panel is a hidden tab or it is scrolled away.
+    fn visible_part(&self, rect: &AnchorRect, panel_id: Option<&str>) -> Option<AnchorRect> {
+        if !rect.is_renderable() {
+            return None;
+        }
+        let (Some(panel_id), Some(dock)) = (panel_id, self.docks.get(&rect.window_id)) else {
+            return Some(rect.clone());
+        };
+        let Some(area) = dock.panel_window_rect(panel_id) else {
+            return None;
+        };
+        let (left, top) = (rect.x.max(area.0), rect.y.max(area.1));
+        let right = (rect.x + rect.width).min(area.0 + area.2);
+        let bottom = (rect.y + rect.height).min(area.1 + area.3);
+        // A sliver is not something to point at.
+        (right - left >= MIN_VISIBLE_TARGET.min(rect.width)
+            && bottom - top >= MIN_VISIBLE_TARGET.min(rect.height))
+        .then(|| AnchorRect {
+            x: left,
+            y: top,
+            width: right - left,
+            height: bottom - top,
+            ..rect.clone()
+        })
+    }
+
+    /// The anchor as it can be seen now, in whichever window shows it.
+    fn find_target(&self, anchor_id: &str, panel_id: Option<&str>) -> Option<AnchorRect> {
+        let default = self
+            .anchors
+            .get(&self.default_window_id, anchor_id)
+            .and_then(|rect| self.visible_part(rect, panel_id));
+        default.or_else(|| {
+            self.anchors
+                .all()
+                .into_iter()
+                .filter(|rect| rect.anchor_id == anchor_id)
+                .find_map(|rect| self.visible_part(rect, panel_id))
+        })
+    }
+
+    /// Whether some window owns `panel_id` but shows another tab over it.
+    fn panel_can_be_revealed(&self, panel_id: &str) -> bool {
+        self.docks.values().any(|dock| {
+            dock.owned_panel_ids().iter().any(|id| id == panel_id)
+                && dock.panel_window_rect(panel_id).is_none()
+        })
+    }
+
+    /// Moves on when the current step's control has gone away.
+    fn skip_missing_target(&mut self) -> Option<String> {
+        if let Some(show_me) = &self.show_me {
+            let id = show_me.anchor_id.clone();
+            if self.anchors.find_any(&id).is_none() {
+                self.show_me = None;
+            }
+            return None;
+        }
+        let step = self.active_step()?;
+        let (anchor, panel, skip) =
+            (step.anchor_id.clone(), step.panel_id.clone(), step.skip_if_unmounted);
+        if self.is_step_mountable(anchor.as_deref(), panel.as_deref(), skip) {
+            return None;
+        }
+        self.tour_skip()
+    }
+
+    /// Help describes `requested` when it names a panel, else the panel last
+    /// used in the window help opens in, else the first panel that window shows.
+    fn choose_help_panel(&mut self, requested: &str) {
+        let window = self
+            .event_window
+            .clone()
+            .unwrap_or_else(|| self.default_window_id.clone());
+        let panel = if self.manifest.panel(requested).is_some() {
+            Some(requested.to_owned())
+        } else {
+            self.docks
+                .get(&window)
+                .and_then(|dock| {
+                    let used = self.window_panels.get(&window);
+                    let shown: Vec<String> = dock
+                        .view()
+                        .panels
+                        .into_iter()
+                        .filter(|panel| panel.visible)
+                        .map(|panel| panel.id)
+                        .collect();
+                    used.filter(|id| shown.contains(id))
+                        .cloned()
+                        .or_else(|| shown.into_iter().next())
+                })
+                .or_else(|| self.window_panels.get(&window).cloned())
+        };
+        if let Some(panel) = panel {
+            self.active_panel_id = panel;
         }
     }
 
@@ -1042,23 +1641,32 @@ impl GuideState {
             .unwrap_or(DEFAULT_WINDOW_SIZE)
     }
 
-    fn is_step_mountable(&self, anchor_id: Option<&str>, skip_if_unmounted: bool) -> bool {
+    fn is_step_mountable(
+        &self,
+        anchor_id: Option<&str>,
+        panel_id: Option<&str>,
+        skip_if_unmounted: bool,
+    ) -> bool {
         if !skip_if_unmounted {
             return true;
         }
-        let Some(aid) = anchor_id else {
+        let Some(anchor_id) = anchor_id else {
             return true;
         };
-        self.anchors
-            .find_preferred(aid, &self.default_window_id)
-            .is_some_and(AnchorRect::is_renderable)
+        self.find_target(anchor_id, panel_id).is_some()
+            || (self.anchors.find_any(anchor_id).is_some()
+                && panel_id.is_some_and(|panel| self.panel_can_be_revealed(panel)))
     }
 
     fn find_next_mountable(&self, tour_id: &str, start_index: usize) -> Option<usize> {
         let tour = self.manifest.tour(tour_id)?;
         for idx in start_index..tour.steps.len() {
             let step = &tour.steps[idx];
-            if self.is_step_mountable(step.anchor_id.as_deref(), step.skip_if_unmounted) {
+            if self.is_step_mountable(
+                step.anchor_id.as_deref(),
+                step.panel_id.as_deref(),
+                step.skip_if_unmounted,
+            ) {
                 return Some(idx);
             }
         }
@@ -1069,7 +1677,11 @@ impl GuideState {
         let tour = self.manifest.tour(tour_id)?;
         for idx in (0..before_index).rev() {
             let step = &tour.steps[idx];
-            if self.is_step_mountable(step.anchor_id.as_deref(), step.skip_if_unmounted) {
+            if self.is_step_mountable(
+                step.anchor_id.as_deref(),
+                step.panel_id.as_deref(),
+                step.skip_if_unmounted,
+            ) {
                 return Some(idx);
             }
         }
@@ -1081,6 +1693,8 @@ impl GuideState {
         self.first_run_open = false;
         self.help_open = false;
         self.hub_open = false;
+        // The checklist card would sit over the lesson; it comes back after.
+        self.checklist_after_tour |= std::mem::take(&mut self.checklist_open);
 
         if let Some(first_idx) = self.find_next_mountable(tour_id, 0) {
             self.active_tour = Some(ActiveTour {
@@ -1271,10 +1885,8 @@ impl GuideState {
         let locale = &self.locale;
 
         if let Some(show_me) = &self.show_me {
-            if let Some(rect) = self
-                .anchors
-                .find_preferred(&show_me.anchor_id, &self.default_window_id)
-                && rect.is_renderable()
+            if let Some(rect) =
+                self.find_target(&show_me.anchor_id, self.panel_of_anchor(&show_me.anchor_id))
             {
                 let (win_w, win_h) = self.window_size_for(&rect.window_id);
                 let placed = place_card(
@@ -1329,16 +1941,16 @@ impl GuideState {
         let anchor = step
             .anchor_id
             .as_deref()
-            .and_then(|aid| self.anchors.find_preferred(aid, &self.default_window_id))
-            .filter(|r| r.is_renderable());
+            .and_then(|aid| self.find_target(aid, step.panel_id.as_deref()));
 
         let window_id = anchor
+            .as_ref()
             .map(|r| r.window_id.clone())
             .unwrap_or_else(|| self.default_window_id.clone());
         let (win_w, win_h) = self.window_size_for(&window_id);
 
         let (target_visible, target_x, target_y, target_w, target_h, placed) =
-            if let Some(rect) = anchor {
+            if let Some(rect) = &anchor {
                 let p = place_card(
                     win_w,
                     win_h,
@@ -1412,10 +2024,7 @@ impl GuideState {
             {
                 continue;
             }
-            let Some(rect) = self
-                .anchors
-                .find_preferred(&beacon.anchor_id, &self.default_window_id)
-                .filter(|r| r.is_renderable())
+            let Some(rect) = self.find_target(&beacon.anchor_id, beacon.panel_id.as_deref())
             else {
                 continue;
             };
@@ -1618,6 +2227,13 @@ impl GuideState {
             locale: locale.clone(),
             active_panel_id: self.active_panel_id.clone(),
             active_role_id: self.progress.active_role_id.clone().unwrap_or_default(),
+            active_role_label: self
+                .manifest
+                .roles
+                .iter()
+                .find(|role| Some(role.id.as_str()) == active_role)
+                .map(|role| role.label.resolve(locale).to_owned())
+                .unwrap_or_default(),
             practice_active: self.practice_active,
             practice_banner: self.practice_banner.clone(),
             show_everything: show_all,
@@ -1646,8 +2262,23 @@ impl GuideState {
     }
 
     fn publish(&mut self) {
+        if self.active_tour.is_none() && std::mem::take(&mut self.checklist_after_tour) {
+            self.checklist_open = true;
+        }
         let view = self.build_view();
-        self.sink.publish(&view);
+        for entry in &mut self.sinks {
+            let mut shown = view.clone();
+            if entry.window_id != self.surface_window {
+                shown.first_run_open = false;
+                shown.help_open = false;
+                shown.hub_open = false;
+                shown.checklist_open = false;
+            }
+            if entry.last.as_ref() != Some(&shown) {
+                entry.sink.publish(&shown);
+                entry.last = Some(shown);
+            }
+        }
         self.last_view = view;
     }
 }
