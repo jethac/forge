@@ -279,6 +279,7 @@ Renaming a retained name breaks binary compatibility or SHA-256-pinned release m
 | [`docs/status.md`](docs/status.md), [`docs/goal-status.md`](docs/goal-status.md) | Implemented scope, evidence, gates |
 | [`docs/ownership.md`](docs/ownership.md) | Library vs application boundary (the Atelier line) |
 | [`docs/adoption.md`](docs/adoption.md) | Consuming Forge from another repository |
+| [`docs/stack-profile-slint.md`](docs/stack-profile-slint.md), [`docs/stack-profile-react.md`](docs/stack-profile-react.md) | Starting an app on Forge: components, tokens, test and capture commands, guide wiring, traps, and what the app must build itself |
 | [`docs/migration-from-jethaforge.md`](docs/migration-from-jethaforge.md) | Rename map and retained legacy identifiers |
 | [`docs/protocol.md`](docs/protocol.md), [`docs/runtime-stack.md`](docs/runtime-stack.md) | Wire contracts, runtime and workers |
 | [`docs/docking-status.md`](docs/docking-status.md), [`docs/window-host-status.md`](docs/window-host-status.md), [`docs/owner-session.md`](docs/owner-session.md) | Docking, native windows, cross-window editing |
