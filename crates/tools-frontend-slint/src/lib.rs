@@ -246,6 +246,31 @@ pub fn install_settings<W: ShellWindow>(
     controller
 }
 
+/// Shows `rows` through `shown` where it can, changing only what differs, so
+/// that elements repeated over the model survive and keep a pointer drag.
+#[doc(hidden)]
+pub fn sync_model<T: Clone + PartialEq + 'static>(
+    shown: Option<slint::ModelRc<T>>,
+    rows: Vec<T>,
+) -> slint::ModelRc<T> {
+    use slint::Model as _;
+    if let Some(shown) = shown
+        && let Some(model) = shown.as_any().downcast_ref::<slint::VecModel<T>>()
+    {
+        while model.row_count() > rows.len() {
+            model.remove(model.row_count() - 1);
+        }
+        for (index, row) in rows.into_iter().enumerate() {
+            match model.row_data(index) {
+                Some(old) if old == row => {}
+                Some(_) => model.set_row_data(index, row),
+                None => model.push(row),
+            }
+        }
+        return shown;
+    }
+    slint::ModelRc::new(slint::VecModel::from(rows))
+}
 /// Implements [`ShellWindow`] for a generated window type. The window's root
 /// `.slint` file must re-export the library: `export * from "@forge";`.
 #[macro_export]
@@ -761,6 +786,7 @@ macro_rules! shell_window {
                     ))
                 };
                 let global = self.global::<ShellDock>();
+                let shown: Vec<DockPanelView> = $crate::slint::Model::iter(&global.get_panels()).collect();
                 let panels: Vec<DockPanelView> = view
                     .panels
                     .iter()
@@ -777,7 +803,13 @@ macro_rules! shell_window {
                         maximized: panel.maximized,
                         z: panel.z,
                         group_id: panel.group_id.as_str().into(),
-                        tabs: ModelRc::new(VecModel::from(
+                        // The same model as before, updated: a new one would
+                        // recreate the tab being dragged and lose the drag.
+                        tabs: $crate::sync_model(
+                            shown
+                                .iter()
+                                .find(|old| old.id == panel.id.as_str())
+                                .map(|old| old.tabs.clone()),
                             panel
                                 .tabs
                                 .iter()
@@ -786,12 +818,13 @@ macro_rules! shell_window {
                                     title: tab.title.as_str().into(),
                                     active: tab.active,
                                 })
-                                .collect::<Vec<_>>(),
-                        )),
+                                .collect(),
+                        ),
                         failed: panel.failed,
                         moving: panel.moving,
                     })
                     .collect();
+                // A new model each time: `ShellDock.panel` bindings follow the property.
                 global.set_panels(ModelRc::new(VecModel::from(panels)));
                 let separators: Vec<DockSeparatorView> = view
                     .separators
@@ -809,7 +842,7 @@ macro_rules! shell_window {
                         max: separator.max as f32,
                     })
                     .collect();
-                global.set_separators(ModelRc::new(VecModel::from(separators)));
+                global.set_separators($crate::sync_model(Some(global.get_separators()), separators));
                 global.set_canvas_width(px(view.canvas.width));
                 global.set_canvas_height(px(view.canvas.height));
                 global.set_maximized(view.maximized);
