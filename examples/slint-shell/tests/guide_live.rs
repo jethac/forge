@@ -36,7 +36,11 @@ fn every_checklist_item_completes_from_real_use() {
                 }
                 other => panic!("teach this test to complete '{other}'"),
             }
-            assert!(running.guide.is_checklist_completed(&item.id), "{} did not complete", item.id);
+            assert!(
+                running.guide.is_checklist_completed(&item.id),
+                "{} did not complete",
+                item.id
+            );
         })
         .join()
         .unwrap();
@@ -108,7 +112,10 @@ fn a_role_selects_its_layout_and_show_everything_puts_it_back() {
     running.click("Reviewer");
     let review = dock.layout();
     assert_ne!(review, before);
-    assert!(dock.panel_window_rect("library").is_none(), "Library is a tab behind");
+    assert!(
+        dock.panel_window_rect("library").is_none(),
+        "Library is a tab behind"
+    );
     assert_eq!(panel_ids(&review).len(), 6, "every panel stays reachable");
     running.guide_event("show-everything", "true");
     assert_eq!(dock.layout(), before);
@@ -142,7 +149,10 @@ fn a_step_whose_control_goes_away_is_skipped() {
 fn a_tour_follows_its_panel_into_another_window() {
     let running = launch_ready(1280.0, 800.0);
     let other = running.host.detach("main", "inspector", None).unwrap();
-    running.window(&other).window().set_size(slint::LogicalSize::new(840.0, 540.0));
+    running
+        .window(&other)
+        .window()
+        .set_size(slint::LogicalSize::new(840.0, 540.0));
     running.settle();
     assert!(
         running.find_in(&other, "Skip").is_none(),
@@ -154,7 +164,10 @@ fn a_tour_follows_its_panel_into_another_window() {
     assert_eq!(view.window_id, other);
     assert!(running.find_in("main", "Close tour").is_none());
     let card = running.rect_in(&other, &view.title);
-    assert!(card.right() <= 840.0 && card.bottom() <= 540.0, "placed for its own window");
+    assert!(
+        card.right() <= 840.0 && card.bottom() <= 540.0,
+        "placed for its own window"
+    );
     running.click_in(&other, "Next");
     running.click_in(&other, "Checked & continue");
     assert!(running.guide.is_tour_completed("inspector-tour"));
@@ -175,7 +188,10 @@ fn a_tour_follows_its_panel_into_another_window() {
     assert_eq!(running.guide.window_ids(), ["main"]);
     running.guide_event("start-tour", "inspector-tour");
     let view = running.guide.view().spotlight;
-    assert_eq!((view.window_id.as_str(), view.target_visible), ("main", true));
+    assert_eq!(
+        (view.window_id.as_str(), view.target_visible),
+        ("main", true)
+    );
 }
 
 #[test]
@@ -187,8 +203,15 @@ fn a_tour_waits_behind_help_and_the_hub_and_follows_the_arrow_keys() {
     running.guide_event("open-help", "");
     assert!(!close(&running), "the card would cover the drawer");
     running.escape();
-    assert!(!running.guide.view().help_open, "Escape closes what is on top");
-    assert_eq!(running.step().as_deref(), Some("lib-primary"), "and keeps the tour");
+    assert!(
+        !running.guide.view().help_open,
+        "Escape closes what is on top"
+    );
+    assert_eq!(
+        running.step().as_deref(),
+        Some("lib-primary"),
+        "and keeps the tour"
+    );
     running.guide_event("open-hub", "");
     assert!(!close(&running));
     running.escape();
@@ -207,7 +230,10 @@ fn shortcuts_still_work_after_a_guide_surface_that_had_the_keyboard_closes() {
     let running = launch_ready(1280.0, 800.0);
     running.keys(&[], "?");
     running.click("Open Guide Hub");
-    assert!(!running.guide.view().help_open, "the hub replaces the drawer");
+    assert!(
+        !running.guide.view().help_open,
+        "the hub replaces the drawer"
+    );
     running.click("Tasks");
     running.click("Reviewer");
     running.escape();
@@ -243,22 +269,36 @@ fn a_tab_dragged_with_the_pointer_lands_where_it_is_dropped() {
         let at = |t: f32| {
             LogicalPosition::new(from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t)
         };
-        window.window().dispatch_event(WindowEvent::PointerMoved { position: at(0.0) });
-        window.window().dispatch_event(WindowEvent::PointerPressed { position: at(0.0), button });
+        window
+            .window()
+            .dispatch_event(WindowEvent::PointerMoved { position: at(0.0) });
+        window.window().dispatch_event(WindowEvent::PointerPressed {
+            position: at(0.0),
+            button,
+        });
         for step in 1..=8 {
-            window
-                .window()
-                .dispatch_event(WindowEvent::PointerMoved { position: at(step as f32 / 8.0) });
+            window.window().dispatch_event(WindowEvent::PointerMoved {
+                position: at(step as f32 / 8.0),
+            });
             running.settle();
         }
-        window.window().dispatch_event(WindowEvent::PointerReleased { position: at(1.0), button });
+        window
+            .window()
+            .dispatch_event(WindowEvent::PointerReleased {
+                position: at(1.0),
+                button,
+            });
         running.settle();
     };
     let before = dock.layout();
     drag("Objects", (620.0, 380.0));
     assert_ne!(dock.layout(), before, "dropped inside");
     drag("Inspector", (1400.0, 300.0));
-    assert_eq!(running.host.window_ids().len(), 2, "dropped outside: a window of its own");
+    assert_eq!(
+        running.host.window_ids().len(),
+        2,
+        "dropped outside: a window of its own"
+    );
 }
 
 #[test]
@@ -267,19 +307,34 @@ fn practice_blocks_jobs_everywhere_and_restores_everything() {
     let window = running.window("main");
     let dock = running.app.windows.borrow()[0].hosted.dock.clone();
     let commands = running.app.windows.borrow()[0].commands.clone();
-    let (edits, project, layout) =
-        (WindowEdits::read(&window), running.app.project.borrow().clone(), dock.layout());
+    let (edits, project, layout) = (
+        WindowEdits::read(&window),
+        running.app.project.borrow().clone(),
+        dock.layout(),
+    );
 
     // Started the way a person does: from the Inspector's own help.
     running.guide_event("set-active-panel", "inspector");
     running.keys(&[], "?");
     running.click("Guide");
-    assert!(running.guide.is_practice_active(), "help starts the lesson in practice");
+    assert!(
+        running.guide.is_practice_active(),
+        "help starts the lesson in practice"
+    );
 
     // The app's own button, the menu's catalogue and a blocked delete.
     running.click("Export…");
-    assert!(!window.get_export_open(), "the button must not start the job");
-    assert!(running.guide.view().practice_banner.contains("off during practice"));
+    assert!(
+        !window.get_export_open(),
+        "the button must not start the job"
+    );
+    assert!(
+        running
+            .guide
+            .view()
+            .practice_banner
+            .contains("off during practice")
+    );
     assert!(!commands.invoke("file.export"));
     running.click("Delete…");
     assert!(!window.get_delete_open());
@@ -317,7 +372,8 @@ fn each_empty_state_says_why_and_its_button_fixes_it() {
     let running = launch_ready(1280.0, 800.0);
     let window = running.window("main");
     let states = guide_manifest().empty_states;
-    let title = |spec: &jethac_forge_slint::guide::EmptyStateSpec| spec.title.resolve("en").to_owned();
+    let title =
+        |spec: &jethac_forge_slint::guide::EmptyStateSpec| spec.title.resolve("en").to_owned();
     let not_configured = title(&states.not_configured);
     let no_data = title(&states.no_data_yet);
     let filtered = title(&states.filtered_empty);
@@ -364,7 +420,9 @@ fn the_layouts_beacon_goes_once_layouts_are_used() {
 #[test]
 fn stored_progress_holds_no_content() {
     let running = launch_ready(1280.0, 800.0);
-    running.window("main").set_project_name("secret-client".into());
+    running
+        .window("main")
+        .set_project_name("secret-client".into());
     running.guide.record_event("opened secret-client.svg");
     running.guide_event("search-changed", "secret-client");
     running.keys(&[Key::Control, Key::Shift], "L");

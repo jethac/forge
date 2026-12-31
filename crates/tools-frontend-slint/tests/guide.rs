@@ -9,16 +9,24 @@ use jethac_forge_slint::guide::{
     AnchorRect, AnchorRegistry, BeaconSpec, CardSide, ChecklistItemSpec, ChecklistKind,
     CoverageEnv, CoverageError, DEFAULT_CARD_HEIGHT, DEFAULT_CARD_WIDTH, DEFAULT_GAP,
     DEFAULT_MARGIN, EmptyStateKind, EmptyStateSpec, EmptyStates, GUIDE_PREF_KEYS,
-    GUIDE_PREF_NAMESPACE, GUIDE_PREF_VERSION, GUIDE_SCHEMA_VERSION, GuideController,
-    GuideManifest, GuideSink, GuideView, LocalizedText, MIN_SHELL_HEIGHT, MIN_SHELL_WIDTH,
-    PanelHelpSpec, PanelTaskSpec, PracticeHook, Rect, RoleSpec, ShortcutSpec, StepKind, TopicSpec,
-    TourRunReport, TourSimEnv, TourSpec, TourStepSpec, WelcomeSpec, center_card, check_coverage,
+    GUIDE_PREF_NAMESPACE, GUIDE_PREF_VERSION, GUIDE_SCHEMA_VERSION, GuideController, GuideManifest,
+    GuideSink, GuideView, LocalizedText, MIN_SHELL_HEIGHT, MIN_SHELL_WIDTH, PanelHelpSpec,
+    PanelTaskSpec, PracticeHook, Rect, RoleSpec, ShortcutSpec, StepKind, TopicSpec, TourRunReport,
+    TourSimEnv, TourSpec, TourStepSpec, WelcomeSpec, center_card, check_coverage,
     load_guide_progress, place_card, place_card_default, reset_guide, run_tour_headless,
     save_guide_progress, search_manifest,
 };
 use jethac_forge_slint::preferences::{MemoryPreferenceStore, PreferenceStore, PreferenceValues};
 
-fn anchor(window_id: &str, anchor_id: &str, x: f32, y: f32, w: f32, h: f32, label: &str) -> AnchorRect {
+fn anchor(
+    window_id: &str,
+    anchor_id: &str,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    label: &str,
+) -> AnchorRect {
     AnchorRect {
         anchor_id: anchor_id.to_owned(),
         window_id: window_id.to_owned(),
@@ -326,15 +334,10 @@ fn sample_manifest() -> GuideManifest {
 
 fn sample_env() -> CoverageEnv {
     CoverageEnv {
-        anchor_ids: [
-            "btn-add",
-            "btn-export",
-            "dock-layouts",
-            "opt-hidden-widget",
-        ]
-        .into_iter()
-        .map(str::to_owned)
-        .collect(),
+        anchor_ids: ["btn-add", "btn-export", "dock-layouts", "opt-hidden-widget"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
         action_ids: [
             "piece.add",
             "piece.export",
@@ -345,10 +348,14 @@ fn sample_env() -> CoverageEnv {
         .into_iter()
         .map(str::to_owned)
         .collect(),
-        event_ids: ["event.piece_added", "event.exported", "event.layout_changed"]
-            .into_iter()
-            .map(str::to_owned)
-            .collect(),
+        event_ids: [
+            "event.piece_added",
+            "event.exported",
+            "event.layout_changed",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect(),
         panel_ids: ["panel-canvas", "panel-inspector"]
             .into_iter()
             .map(str::to_owned)
@@ -426,9 +433,15 @@ impl TourSimEnv for SimpleSim {
         let rect = match anchor_id {
             "btn-add" => anchor("main", "btn-add", 40.0, 60.0, 96.0, 32.0, "Add piece"),
             "btn-export" => anchor("main", "btn-export", 680.0, 440.0, 110.0, 36.0, "Export"),
-            "opt-hidden-widget" => {
-                anchor("main", "opt-hidden-widget", 400.0, 260.0, 120.0, 40.0, "Options")
-            }
+            "opt-hidden-widget" => anchor(
+                "main",
+                "opt-hidden-widget",
+                400.0,
+                260.0,
+                120.0,
+                40.0,
+                "Options",
+            ),
             other => anchor("main", other, 100.0, 100.0, 80.0, 30.0, other),
         };
         Some(rect)
@@ -483,7 +496,10 @@ fn schema_file_is_valid_draft_2020_12_json() {
         "beacons",
         "empty_states",
     ] {
-        assert!(names.contains(expected), "schema missing required '{expected}'");
+        assert!(
+            names.contains(expected),
+            "schema missing required '{expected}'"
+        );
     }
     let defs = schema.get("$defs").and_then(|v| v.as_object()).unwrap();
     for def in [
@@ -540,7 +556,10 @@ fn manifest_json_roundtrip_and_strict_validation() {
 
     // Reject unknown fields via JSON loader.
     let mut value = serde_json::to_value(&manifest).unwrap();
-    value.as_object_mut().unwrap().insert("unexpected".into(), 1.into());
+    value
+        .as_object_mut()
+        .unwrap()
+        .insert("unexpected".into(), 1.into());
     assert!(GuideManifest::from_json_str(&value.to_string()).is_err());
 }
 
@@ -567,13 +586,24 @@ fn anchor_registry_supports_multiple_windows() {
     let mut hidden = anchor("main", "hidden", 10.0, 20.0, 80.0, 30.0, "Hidden");
     hidden.visible = false;
     reg.register(hidden);
-    reg.register(anchor("aux", "btn-export", 50.0, 60.0, 90.0, 32.0, "Export"));
+    reg.register(anchor(
+        "aux",
+        "btn-export",
+        50.0,
+        60.0,
+        90.0,
+        32.0,
+        "Export",
+    ));
     reg.register(anchor("aux", "unnamed", 10.0, 10.0, 40.0, 40.0, ""));
 
     assert_eq!(reg.len(), 4);
     assert_eq!(reg.get("aux", "btn-export").unwrap().x, 50.0);
     assert_eq!(reg.find_any("btn-export").unwrap().window_id, "aux");
-    assert_eq!(reg.find_preferred("btn-export", "main").unwrap().window_id, "aux");
+    assert_eq!(
+        reg.find_preferred("btn-export", "main").unwrap().window_id,
+        "aux"
+    );
 
     let visible_named: BTreeSet<&str> = reg
         .visible_named_anchors()
@@ -592,14 +622,48 @@ fn anchor_registry_supports_multiple_windows() {
 
 #[test]
 fn placement_never_covers_subject_at_supported_sizes() {
-    let windows = [(1280.0, 800.0), (MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT), (800.0, 600.0)];
+    let windows = [
+        (1280.0, 800.0),
+        (MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT),
+        (800.0, 600.0),
+    ];
     let targets = [
-        Rect { x: 20.0, y: 20.0, w: 120.0, h: 36.0 },
-        Rect { x: 680.0, y: 20.0, w: 100.0, h: 36.0 },
-        Rect { x: 20.0, y: 480.0, w: 160.0, h: 40.0 },
-        Rect { x: 660.0, y: 470.0, w: 120.0, h: 40.0 },
-        Rect { x: 220.0, y: 120.0, w: 380.0, h: 280.0 },
-        Rect { x: 180.0, y: 40.0, w: 480.0, h: 450.0 }, // large center target at 840x540
+        Rect {
+            x: 20.0,
+            y: 20.0,
+            w: 120.0,
+            h: 36.0,
+        },
+        Rect {
+            x: 680.0,
+            y: 20.0,
+            w: 100.0,
+            h: 36.0,
+        },
+        Rect {
+            x: 20.0,
+            y: 480.0,
+            w: 160.0,
+            h: 40.0,
+        },
+        Rect {
+            x: 660.0,
+            y: 470.0,
+            w: 120.0,
+            h: 40.0,
+        },
+        Rect {
+            x: 220.0,
+            y: 120.0,
+            w: 380.0,
+            h: 280.0,
+        },
+        Rect {
+            x: 180.0,
+            y: 40.0,
+            w: 480.0,
+            h: 450.0,
+        }, // large center target at 840x540
     ];
 
     for (win_w, win_h) in windows {
@@ -627,7 +691,12 @@ fn placement_never_covers_subject_at_supported_sizes() {
     }
 
     // Center fallback when target consumes entire window reports overlaps_target = true.
-    let full = Rect { x: 0.0, y: 0.0, w: 840.0, h: 540.0 };
+    let full = Rect {
+        x: 0.0,
+        y: 0.0,
+        w: 840.0,
+        h: 540.0,
+    };
     let fallback = place_card_default(840.0, 540.0, full);
     assert!(fallback.overlaps_target);
     assert_eq!(fallback.side, CardSide::Center);
@@ -643,23 +712,36 @@ fn placement_never_covers_subject_at_supported_sizes() {
 fn offline_search_ranks_terms_matches_high_and_is_deterministic() {
     let manifest = sample_manifest();
     let res = search_manifest(&manifest, "BLANK OUTPUT", "en", None);
-    assert_eq!(res.topic_ids.first().map(String::as_str), Some("topic-empty-export"));
+    assert_eq!(
+        res.topic_ids.first().map(String::as_str),
+        Some("topic-empty-export")
+    );
     assert_eq!(res.hits[0].id, "topic-empty-export");
 
     let lost = search_manifest(&manifest, "lost sidebar", "en", None);
-    assert_eq!(lost.topic_ids.first().map(String::as_str), Some("topic-lost-panel"));
+    assert_eq!(
+        lost.topic_ids.first().map(String::as_str),
+        Some("topic-lost-panel")
+    );
 
     // Multi-word task search matches panel task terms.
     let task_res = search_manifest(&manifest, "create shape", "en", Some("designer"));
     assert!(!task_res.panel_task_hits.is_empty());
-    assert_eq!(task_res.panel_task_hits[0].anchor_id.as_deref(), Some("btn-add"));
+    assert_eq!(
+        task_res.panel_task_hits[0].anchor_id.as_deref(),
+        Some("btn-add")
+    );
 
     // Role boost does not hide global topics.
     let global = search_manifest(&manifest, "panel", "en", Some("reviewer"));
     assert!(global.topic_ids.contains(&"topic-lost-panel".to_owned()));
 
     // Empty query returns empty results.
-    assert!(search_manifest(&manifest, "   ", "en", None).hits.is_empty());
+    assert!(
+        search_manifest(&manifest, "   ", "en", None)
+            .hits
+            .is_empty()
+    );
 }
 
 #[test]
@@ -674,9 +756,13 @@ fn persistence_is_private_and_reset_preserves_unrelated_prefs() {
         .write(GUIDE_PREF_NAMESPACE, GUIDE_PREF_VERSION, &mixed)
         .unwrap();
 
-    let ctrl = GuideController::with_store(sample_manifest(), store.clone(), RecordingSink {
-        views: Rc::new(RefCell::new(Vec::new())),
-    });
+    let ctrl = GuideController::with_store(
+        sample_manifest(),
+        store.clone(),
+        RecordingSink {
+            views: Rc::new(RefCell::new(Vec::new())),
+        },
+    );
     ctrl.handle_event("select-role", "designer");
     ctrl.handle_event("dismiss-beacon", "beacon-layouts");
     ctrl.handle_event("search-changed", "secret-project-filename.dwg");
@@ -724,13 +810,41 @@ fn persistence_is_private_and_reset_preserves_unrelated_prefs() {
 fn controller_tours_follow_along_check_unmounted_and_events() {
     let views = Rc::new(RefCell::new(Vec::new()));
     let store = Arc::new(MemoryPreferenceStore::new());
-    let ctrl = GuideController::with_store(sample_manifest(), store, RecordingSink {
-        views: views.clone(),
-    });
+    let ctrl = GuideController::with_store(
+        sample_manifest(),
+        store,
+        RecordingSink {
+            views: views.clone(),
+        },
+    );
     ctrl.set_window_size("main", MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT);
-    ctrl.report_anchor(anchor("main", "btn-add", 40.0, 60.0, 96.0, 32.0, "Add piece"));
-    ctrl.report_anchor(anchor("main", "btn-export", 680.0, 440.0, 110.0, 36.0, "Export"));
-    ctrl.report_anchor(anchor("main", "dock-layouts", 720.0, 12.0, 92.0, 28.0, "Layouts"));
+    ctrl.report_anchor(anchor(
+        "main",
+        "btn-add",
+        40.0,
+        60.0,
+        96.0,
+        32.0,
+        "Add piece",
+    ));
+    ctrl.report_anchor(anchor(
+        "main",
+        "btn-export",
+        680.0,
+        440.0,
+        110.0,
+        36.0,
+        "Export",
+    ));
+    ctrl.report_anchor(anchor(
+        "main",
+        "dock-layouts",
+        720.0,
+        12.0,
+        92.0,
+        28.0,
+        "Layouts",
+    ));
 
     // Role layout callback fires on select-role.
     let role_cb = Rc::new(RefCell::new(None));
@@ -825,12 +939,23 @@ fn controller_tours_follow_along_check_unmounted_and_events() {
 
 #[test]
 fn practice_mode_blocks_destructive_actions_and_discards_on_exit() {
-    let ctrl = GuideController::new(sample_manifest(), RecordingSink {
-        views: Rc::new(RefCell::new(Vec::new())),
-    });
+    let ctrl = GuideController::new(
+        sample_manifest(),
+        RecordingSink {
+            views: Rc::new(RefCell::new(Vec::new())),
+        },
+    );
     let hook = MockPracticeHook::new(&["piece.export"]);
     ctrl.set_practice_hook(hook.clone());
-    ctrl.report_anchor(anchor("main", "btn-add", 40.0, 60.0, 96.0, 32.0, "Add piece"));
+    ctrl.report_anchor(anchor(
+        "main",
+        "btn-add",
+        40.0,
+        60.0,
+        96.0,
+        32.0,
+        "Add piece",
+    ));
 
     let ran = Rc::new(RefCell::new(Vec::new()));
     let ran_ref = ran.clone();
@@ -869,12 +994,32 @@ fn practice_mode_blocks_destructive_actions_and_discards_on_exit() {
 #[test]
 fn beacons_dismiss_permanently_and_show_me_targets_other_windows() {
     let store = Arc::new(MemoryPreferenceStore::new());
-    let ctrl = GuideController::with_store(sample_manifest(), store.clone(), RecordingSink {
-        views: Rc::new(RefCell::new(Vec::new())),
-    });
+    let ctrl = GuideController::with_store(
+        sample_manifest(),
+        store.clone(),
+        RecordingSink {
+            views: Rc::new(RefCell::new(Vec::new())),
+        },
+    );
     ctrl.set_window_size("secondary", 900.0, 600.0);
-    ctrl.report_anchor(anchor("main", "dock-layouts", 720.0, 12.0, 92.0, 28.0, "Layouts"));
-    ctrl.report_anchor(anchor("secondary", "btn-export", 50.0, 60.0, 100.0, 32.0, "Export"));
+    ctrl.report_anchor(anchor(
+        "main",
+        "dock-layouts",
+        720.0,
+        12.0,
+        92.0,
+        28.0,
+        "Layouts",
+    ));
+    ctrl.report_anchor(anchor(
+        "secondary",
+        "btn-export",
+        50.0,
+        60.0,
+        100.0,
+        32.0,
+        "Export",
+    ));
 
     // Beacon visible initially.
     assert_eq!(ctrl.view().beacons.len(), 1);
@@ -887,25 +1032,58 @@ fn beacons_dismiss_permanently_and_show_me_targets_other_windows() {
     assert_eq!(spot.window_id, "secondary");
     assert!(spot.target_visible);
     assert!(
-        !Rect { x: spot.card_x, y: spot.card_y, w: spot.card_w, h: spot.card_h }
-            .intersects(&Rect { x: spot.target_x, y: spot.target_y, w: spot.target_w, h: spot.target_h })
+        !Rect {
+            x: spot.card_x,
+            y: spot.card_y,
+            w: spot.card_w,
+            h: spot.card_h
+        }
+        .intersects(&Rect {
+            x: spot.target_x,
+            y: spot.target_y,
+            w: spot.target_w,
+            h: spot.target_h
+        })
     );
 
     // Dismissing beacon persists permanently.
     assert!(ctrl.handle_event("dismiss-beacon", "beacon-layouts"));
     assert!(ctrl.view().beacons.is_empty());
 
-    let reloaded = GuideController::with_store(sample_manifest(), store, RecordingSink {
-        views: Rc::new(RefCell::new(Vec::new())),
-    });
-    reloaded.report_anchor(anchor("main", "dock-layouts", 720.0, 12.0, 92.0, 28.0, "Layouts"));
+    let reloaded = GuideController::with_store(
+        sample_manifest(),
+        store,
+        RecordingSink {
+            views: Rc::new(RefCell::new(Vec::new())),
+        },
+    );
+    reloaded.report_anchor(anchor(
+        "main",
+        "dock-layouts",
+        720.0,
+        12.0,
+        92.0,
+        28.0,
+        "Layouts",
+    ));
     assert!(reloaded.view().beacons.is_empty());
 
     // Event-driven beacon suppression (when not dismissed).
-    let fresh = GuideController::new(sample_manifest(), RecordingSink {
-        views: Rc::new(RefCell::new(Vec::new())),
-    });
-    fresh.report_anchor(anchor("main", "dock-layouts", 720.0, 12.0, 92.0, 28.0, "Layouts"));
+    let fresh = GuideController::new(
+        sample_manifest(),
+        RecordingSink {
+            views: Rc::new(RefCell::new(Vec::new())),
+        },
+    );
+    fresh.report_anchor(anchor(
+        "main",
+        "dock-layouts",
+        720.0,
+        12.0,
+        92.0,
+        28.0,
+        "Layouts",
+    ));
     assert_eq!(fresh.view().beacons.len(), 1);
     fresh.record_event("event.layout_changed");
     assert!(fresh.view().beacons.is_empty());
@@ -925,34 +1103,58 @@ fn coverage_check_enforces_refs_and_fresh_launch_first_step() {
     broken_env.panel_ids.remove("panel-inspector");
     broken_env.layout_ids.remove("layout-review");
     let report = check_coverage(&manifest, &broken_env);
-    assert!(report.errors.iter().any(|e| matches!(e, CoverageError::MissingAnchor { anchor_id, .. } if anchor_id == "btn-export")));
-    assert!(report.errors.iter().any(|e| matches!(e, CoverageError::MissingAction { action_id, .. } if action_id == "piece.add")));
+    assert!(report.errors.iter().any(
+        |e| matches!(e, CoverageError::MissingAnchor { anchor_id, .. } if anchor_id == "btn-export")
+    ));
+    assert!(report.errors.iter().any(
+        |e| matches!(e, CoverageError::MissingAction { action_id, .. } if action_id == "piece.add")
+    ));
     assert!(report.errors.iter().any(|e| matches!(e, CoverageError::MissingPanel { panel_id, .. } if panel_id == "panel-inspector")));
     assert!(report.errors.iter().any(|e| matches!(e, CoverageError::MissingLayout { layout_id, .. } if layout_id == "layout-review")));
 
     // First step not mounted on fresh launch.
     let mut unmounted_env = env.clone();
-    unmounted_env.fresh_launch_anchors.retain(|a| a.anchor_id != "btn-add");
+    unmounted_env
+        .fresh_launch_anchors
+        .retain(|a| a.anchor_id != "btn-add");
     let r = check_coverage(&manifest, &unmounted_env);
-    assert!(r.errors.iter().any(|e| matches!(e, CoverageError::FirstStepNotVisibleOnFreshLaunch { .. })));
+    assert!(
+        r.errors
+            .iter()
+            .any(|e| matches!(e, CoverageError::FirstStepNotVisibleOnFreshLaunch { .. }))
+    );
 
     // First step hidden on fresh launch.
     let mut hidden_env = env.clone();
     hidden_env.fresh_launch_anchors[0].visible = false;
     let r = check_coverage(&manifest, &hidden_env);
-    assert!(r.errors.iter().any(|e| matches!(e, CoverageError::FirstStepNotVisibleOnFreshLaunch { .. })));
+    assert!(
+        r.errors
+            .iter()
+            .any(|e| matches!(e, CoverageError::FirstStepNotVisibleOnFreshLaunch { .. }))
+    );
 
     // First step unnamed on fresh launch.
     let mut unnamed_env = env.clone();
     unnamed_env.fresh_launch_anchors[0].named = false;
     let r = check_coverage(&manifest, &unnamed_env);
-    assert!(r.errors.iter().any(|e| matches!(e, CoverageError::FirstStepNotVisibleOnFreshLaunch { .. })));
+    assert!(
+        r.errors
+            .iter()
+            .any(|e| matches!(e, CoverageError::FirstStepNotVisibleOnFreshLaunch { .. }))
+    );
 
     // First step with no anchor_id at all.
     let mut no_anchor_manifest = manifest.clone();
     no_anchor_manifest.tours[0].steps[0].anchor_id = None;
     let r = check_coverage(&no_anchor_manifest, &env);
-    assert!(r.errors.iter().any(|e| matches!(e, CoverageError::FirstStepNotVisibleOnFreshLaunch { anchor_id: None, .. })));
+    assert!(r.errors.iter().any(|e| matches!(
+        e,
+        CoverageError::FirstStepNotVisibleOnFreshLaunch {
+            anchor_id: None,
+            ..
+        }
+    )));
 }
 
 #[test]
@@ -962,14 +1164,22 @@ fn headless_tour_runner_validates_steps_events_placement_and_unmounted_skips() {
     // Clean run at smallest shell window (840x540) with optional step unmounted.
     let mut sim = SimpleSim {
         win_size: (MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT),
-        unmounted: ["opt-hidden-widget"].into_iter().map(str::to_owned).collect(),
+        unmounted: ["opt-hidden-widget"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
         missing_events: BTreeSet::new(),
         check_ok: true,
     };
     let report: TourRunReport = run_tour_headless(&manifest, "tour-first-piece", &mut sim).unwrap();
     assert!(report.is_ok(), "failures: {:?}", report.failures);
     assert!(report.completed);
-    assert!(report.steps.iter().any(|s| s.step_id == "step-optional" && s.skipped));
+    assert!(
+        report
+            .steps
+            .iter()
+            .any(|s| s.step_id == "step-optional" && s.skipped)
+    );
     for step in &report.steps {
         if let Some(p) = step.placement {
             assert!(!p.overlaps_target);
@@ -979,7 +1189,10 @@ fn headless_tour_runner_validates_steps_events_placement_and_unmounted_skips() {
     // Missing expected_event reported as failure.
     let mut bad_event_sim = SimpleSim {
         win_size: (MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT),
-        unmounted: ["opt-hidden-widget"].into_iter().map(str::to_owned).collect(),
+        unmounted: ["opt-hidden-widget"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
         missing_events: ["event.exported"].into_iter().map(str::to_owned).collect(),
         check_ok: true,
     };
@@ -990,20 +1203,31 @@ fn headless_tour_runner_validates_steps_events_placement_and_unmounted_skips() {
     // Check failure reported cleanly.
     let mut bad_check_sim = SimpleSim {
         win_size: (MIN_SHELL_WIDTH, MIN_SHELL_HEIGHT),
-        unmounted: ["opt-hidden-widget"].into_iter().map(str::to_owned).collect(),
+        unmounted: ["opt-hidden-widget"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
         missing_events: BTreeSet::new(),
         check_ok: false,
     };
     let report = run_tour_headless(&manifest, "tour-first-piece", &mut bad_check_sim).unwrap();
     assert!(!report.is_ok());
-    assert!(report.failures.iter().any(|f| f.contains("check confirmation")));
+    assert!(
+        report
+            .failures
+            .iter()
+            .any(|f| f.contains("check confirmation"))
+    );
 }
 
 #[test]
 fn empty_states_support_all_four_kinds_and_panel_overrides() {
-    let ctrl = GuideController::new(sample_manifest(), RecordingSink {
-        views: Rc::new(RefCell::new(Vec::new())),
-    });
+    let ctrl = GuideController::new(
+        sample_manifest(),
+        RecordingSink {
+            views: Rc::new(RefCell::new(Vec::new())),
+        },
+    );
     for kind in EmptyStateKind::ALL {
         let view = ctrl.empty_state_view(kind, None);
         assert_eq!(view.kind, kind);
@@ -1017,9 +1241,13 @@ fn empty_states_support_all_four_kinds_and_panel_overrides() {
 #[test]
 fn sync_send_not_required_but_reset_reopens_defaults() {
     let store = Arc::new(MemoryPreferenceStore::new());
-    let ctrl = GuideController::with_store(sample_manifest(), store, RecordingSink {
-        views: Rc::new(RefCell::new(Vec::new())),
-    });
+    let ctrl = GuideController::with_store(
+        sample_manifest(),
+        store,
+        RecordingSink {
+            views: Rc::new(RefCell::new(Vec::new())),
+        },
+    );
     assert!(ctrl.view().first_run_open);
     ctrl.handle_event("dismiss-first-run", "");
     assert!(!ctrl.view().first_run_open);

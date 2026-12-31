@@ -16,10 +16,10 @@ pub mod search;
 pub use anchors::{AnchorRect, AnchorRegistry};
 pub use controller::{
     BLOCKED_PRACTICE_BANNER, DEFAULT_PRACTICE_BANNER, DEFAULT_WINDOW_ID, DEFAULT_WINDOW_SIZE,
-    EVENT_HELP_OPENED, EVENT_LAYOUTS_OPENED, EVENT_PALETTE_OPENED, EmptyStateView,
-    GuideBeaconView, GuideChecklistItemView, GuideController, GuideHelpTask, GuideRoleOption,
-    GuideShortcutView, GuideSink, GuideSpotlightView, GuideTopicItemView, GuideTourSummary,
-    GuideView, NoopGuideSink, NoopPracticeHook, PracticeHook, SHELL_EVENTS,
+    EVENT_HELP_OPENED, EVENT_LAYOUTS_OPENED, EVENT_PALETTE_OPENED, EmptyStateView, GuideBeaconView,
+    GuideChecklistItemView, GuideController, GuideHelpTask, GuideRoleOption, GuideShortcutView,
+    GuideSink, GuideSpotlightView, GuideTopicItemView, GuideTourSummary, GuideView, NoopGuideSink,
+    NoopPracticeHook, PracticeHook, SHELL_EVENTS,
 };
 pub use manifest::{
     BeaconSpec, ChecklistItemSpec, ChecklistKind, EmptyStateKind, EmptyStateSpec, EmptyStates,

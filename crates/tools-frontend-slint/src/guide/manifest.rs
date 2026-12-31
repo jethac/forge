@@ -426,7 +426,11 @@ impl fmt::Display for ManifestLoadError {
         match self {
             Self::Json(err) => write!(f, "invalid guide manifest JSON: {err}"),
             Self::Validation(errs) => {
-                write!(f, "guide manifest failed validation ({} error(s)):", errs.len())?;
+                write!(
+                    f,
+                    "guide manifest failed validation ({} error(s)):",
+                    errs.len()
+                )?;
                 for err in errs {
                     write!(f, "\n  - {err}")?;
                 }
@@ -494,8 +498,14 @@ impl GuideManifest {
         }
         for tour in &self.tours {
             for step in &tour.steps {
-                for event in [&step.advance_on_event, &step.expected_event].into_iter().flatten() {
-                    out.push((format!("tour '{}'.step '{}'", tour.id, step.id), event.as_str()));
+                for event in [&step.advance_on_event, &step.expected_event]
+                    .into_iter()
+                    .flatten()
+                {
+                    out.push((
+                        format!("tour '{}'.step '{}'", tour.id, step.id),
+                        event.as_str(),
+                    ));
                 }
             }
         }
@@ -509,7 +519,9 @@ impl GuideManifest {
 
     /// Whether anything in the manifest waits for `event_id`.
     pub fn references_event(&self, event_id: &str) -> bool {
-        self.event_references().iter().any(|(_, event)| *event == event_id)
+        self.event_references()
+            .iter()
+            .any(|(_, event)| *event == event_id)
     }
 
     /// Looks up a checklist item by ID.
@@ -633,7 +645,13 @@ impl GuideManifest {
                 let tp = format!("{p}.common_tasks[{j}]");
                 check_localized(&task.label, &format!("{tp}.label"), &mut errors);
                 if let Some(tour_id) = &task.tour_id {
-                    check_ref(tour_id, &tour_ids, &format!("{tp}.tour_id"), "tour", &mut errors);
+                    check_ref(
+                        tour_id,
+                        &tour_ids,
+                        &format!("{tp}.tour_id"),
+                        "tour",
+                        &mut errors,
+                    );
                 }
                 check_opt_non_empty(&task.action_id, &format!("{tp}.action_id"), &mut errors);
                 check_opt_non_empty(&task.anchor_id, &format!("{tp}.anchor_id"), &mut errors);
@@ -667,13 +685,31 @@ impl GuideManifest {
             check_localized(&item.title, &format!("{p}.title"), &mut errors);
             check_localized(&item.summary, &format!("{p}.summary"), &mut errors);
             for (j, rid) in item.role_ids.iter().enumerate() {
-                check_ref(rid, &role_ids, &format!("{p}.role_ids[{j}]"), "role", &mut errors);
+                check_ref(
+                    rid,
+                    &role_ids,
+                    &format!("{p}.role_ids[{j}]"),
+                    "role",
+                    &mut errors,
+                );
             }
             if let Some(tour_id) = &item.tour_id {
-                check_ref(tour_id, &tour_ids, &format!("{p}.tour_id"), "tour", &mut errors);
+                check_ref(
+                    tour_id,
+                    &tour_ids,
+                    &format!("{p}.tour_id"),
+                    "tour",
+                    &mut errors,
+                );
             }
             if let Some(panel_id) = &item.panel_id {
-                check_ref(panel_id, &panel_ids, &format!("{p}.panel_id"), "panel", &mut errors);
+                check_ref(
+                    panel_id,
+                    &panel_ids,
+                    &format!("{p}.panel_id"),
+                    "panel",
+                    &mut errors,
+                );
             }
             if let Some(panel_id) = &item.complete_on_panel {
                 check_ref(
@@ -702,7 +738,13 @@ impl GuideManifest {
             check_localized(&tour.title, &format!("{p}.title"), &mut errors);
             check_localized(&tour.description, &format!("{p}.description"), &mut errors);
             for (j, rid) in tour.role_ids.iter().enumerate() {
-                check_ref(rid, &role_ids, &format!("{p}.role_ids[{j}]"), "role", &mut errors);
+                check_ref(
+                    rid,
+                    &role_ids,
+                    &format!("{p}.role_ids[{j}]"),
+                    "role",
+                    &mut errors,
+                );
             }
             if tour.steps.is_empty() {
                 errors.push(ManifestError::new(
@@ -721,7 +763,13 @@ impl GuideManifest {
                 check_localized(&step.body, &format!("{sp}.body"), &mut errors);
                 check_opt_non_empty(&step.anchor_id, &format!("{sp}.anchor_id"), &mut errors);
                 if let Some(pid) = &step.panel_id {
-                    check_ref(pid, &panel_ids, &format!("{sp}.panel_id"), "panel", &mut errors);
+                    check_ref(
+                        pid,
+                        &panel_ids,
+                        &format!("{sp}.panel_id"),
+                        "panel",
+                        &mut errors,
+                    );
                 }
                 if let Some(prompt) = &step.action_prompt {
                     check_localized(prompt, &format!("{sp}.action_prompt"), &mut errors);
@@ -771,7 +819,13 @@ impl GuideManifest {
             check_localized(&topic.question, &format!("{p}.question"), &mut errors);
             check_localized(&topic.answer, &format!("{p}.answer"), &mut errors);
             if let Some(tour_id) = &topic.tour_id {
-                check_ref(tour_id, &tour_ids, &format!("{p}.tour_id"), "tour", &mut errors);
+                check_ref(
+                    tour_id,
+                    &tour_ids,
+                    &format!("{p}.tour_id"),
+                    "tour",
+                    &mut errors,
+                );
             }
             check_opt_non_empty(&topic.anchor_id, &format!("{p}.anchor_id"), &mut errors);
             check_opt_non_empty(&topic.action_id, &format!("{p}.action_id"), &mut errors);
@@ -785,7 +839,13 @@ impl GuideManifest {
                 );
             }
             for (j, rid) in topic.role_ids.iter().enumerate() {
-                check_ref(rid, &role_ids, &format!("{p}.role_ids[{j}]"), "role", &mut errors);
+                check_ref(
+                    rid,
+                    &role_ids,
+                    &format!("{p}.role_ids[{j}]"),
+                    "role",
+                    &mut errors,
+                );
             }
         }
 
@@ -793,7 +853,13 @@ impl GuideManifest {
             let p = format!("beacons[{i}]");
             check_non_empty(&beacon.anchor_id, &format!("{p}.anchor_id"), &mut errors);
             if let Some(pid) = &beacon.panel_id {
-                check_ref(pid, &panel_ids, &format!("{p}.panel_id"), "panel", &mut errors);
+                check_ref(
+                    pid,
+                    &panel_ids,
+                    &format!("{p}.panel_id"),
+                    "panel",
+                    &mut errors,
+                );
             }
             check_localized(&beacon.title, &format!("{p}.title"), &mut errors);
             check_localized(&beacon.body, &format!("{p}.body"), &mut errors);
@@ -808,7 +874,13 @@ impl GuideManifest {
                 ));
             }
             if let Some(tour_id) = &beacon.tour_id {
-                check_ref(tour_id, &tour_ids, &format!("{p}.tour_id"), "tour", &mut errors);
+                check_ref(
+                    tour_id,
+                    &tour_ids,
+                    &format!("{p}.tour_id"),
+                    "tour",
+                    &mut errors,
+                );
             }
             check_opt_non_empty(
                 &beacon.show_when_event_missing,
@@ -816,7 +888,13 @@ impl GuideManifest {
                 &mut errors,
             );
             for (j, rid) in beacon.role_ids.iter().enumerate() {
-                check_ref(rid, &role_ids, &format!("{p}.role_ids[{j}]"), "role", &mut errors);
+                check_ref(
+                    rid,
+                    &role_ids,
+                    &format!("{p}.role_ids[{j}]"),
+                    "role",
+                    &mut errors,
+                );
             }
         }
 

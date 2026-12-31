@@ -25,7 +25,11 @@ fn manifest_matches_the_running_application() {
             let running = launch(width, height);
             let report = check_coverage(&guide_manifest(), &live_env(&running));
             let errors: Vec<String> = report.errors.iter().map(ToString::to_string).collect();
-            assert!(errors.is_empty(), "at {width}x{height}:\n{}", errors.join("\n"));
+            assert!(
+                errors.is_empty(),
+                "at {width}x{height}:\n{}",
+                errors.join("\n")
+            );
         })
         .join()
         .unwrap();
@@ -36,7 +40,9 @@ fn manifest_matches_the_running_application() {
 fn every_panel_has_help_and_a_tour() {
     let manifest = guide_manifest();
     for (panel, _, _) in PANELS {
-        let help = manifest.panel(panel).unwrap_or_else(|| panic!("no help for panel '{panel}'"));
+        let help = manifest
+            .panel(panel)
+            .unwrap_or_else(|| panic!("no help for panel '{panel}'"));
         assert!(!help.tour_ids.is_empty(), "panel '{panel}' has no tour");
     }
 }
@@ -49,8 +55,12 @@ fn unrecorded_events_and_renamed_controls_are_reported() {
     env.anchor_ids.remove("btn-export");
     let report = check_coverage(&guide_manifest(), &env);
     let has = |wanted: &dyn Fn(&CoverageError) -> bool| report.errors.iter().any(wanted);
-    assert!(has(&|e| matches!(e, CoverageError::MissingEvent { event_id, .. } if event_id == "app.exported")));
-    assert!(has(&|e| matches!(e, CoverageError::MissingAnchor { anchor_id, .. } if anchor_id == "btn-export")));
+    assert!(has(
+        &|e| matches!(e, CoverageError::MissingEvent { event_id, .. } if event_id == "app.exported")
+    ));
+    assert!(has(
+        &|e| matches!(e, CoverageError::MissingAnchor { anchor_id, .. } if anchor_id == "btn-export")
+    ));
 }
 
 /// Does what an action step asks, with the pointer or the keyboard.
@@ -92,7 +102,10 @@ fn every_tour_completes_with_real_input_and_never_covers_its_subject() {
                     };
                     // The card as laid out, not as planned.
                     let card = running.card("main", &view.title);
-                    assert!(!card.intersects(&target), "{at}: {card:?} covers {target:?}");
+                    assert!(
+                        !card.intersects(&target),
+                        "{at}: {card:?} covers {target:?}"
+                    );
                     assert!(
                         card.x >= 0.0
                             && card.y >= 0.0
@@ -116,7 +129,11 @@ fn every_tour_completes_with_real_input_and_never_covers_its_subject() {
                     }
                 }
                 assert_eq!(running.step(), None, "{} is still running", tour.id);
-                assert!(running.guide.is_tour_completed(&tour.id), "{} did not complete", tour.id);
+                assert!(
+                    running.guide.is_tour_completed(&tour.id),
+                    "{} did not complete",
+                    tour.id
+                );
             });
         }
     });

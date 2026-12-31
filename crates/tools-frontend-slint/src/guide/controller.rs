@@ -442,7 +442,11 @@ impl GuideController {
     }
 
     pub fn is_tour_completed(&self, tour_id: &str) -> bool {
-        self.state.borrow().progress.completed_tours.contains(tour_id)
+        self.state
+            .borrow()
+            .progress
+            .completed_tours
+            .contains(tour_id)
     }
 
     pub fn is_checklist_completed(&self, item_id: &str) -> bool {
@@ -619,7 +623,9 @@ impl GuideController {
     pub fn report_anchor(&self, rect: AnchorRect) {
         let mut state = self.state.borrow_mut();
         let serial = state.anchor_serial;
-        state.anchors.mark_seen(&rect.window_id, &rect.anchor_id, serial);
+        state
+            .anchors
+            .mark_seen(&rect.window_id, &rect.anchor_id, serial);
         state.anchors.register(rect);
         state.publish();
     }
@@ -674,7 +680,10 @@ impl GuideController {
         }
         let (callback, sink) = {
             let state = self.state.borrow();
-            let window = state.event_window.as_ref().unwrap_or(&state.default_window_id);
+            let window = state
+                .event_window
+                .as_ref()
+                .unwrap_or(&state.default_window_id);
             let sink = state
                 .sinks
                 .iter()
@@ -751,8 +760,13 @@ impl GuideController {
             // Asking for a surface in another window brings it there.
             if matches!(
                 kind,
-                "open-help" | "toggle-help" | "open-hub" | "toggle-hub" | "open-checklist"
-                    | "toggle-checklist" | "open-first-run"
+                "open-help"
+                    | "toggle-help"
+                    | "open-hub"
+                    | "toggle-hub"
+                    | "open-checklist"
+                    | "toggle-checklist"
+                    | "open-first-run"
             ) && state.surface_window != window_id
             {
                 state.surface_window = window_id.to_owned();
@@ -1081,7 +1095,11 @@ impl GuideController {
                     let Some(item) = state.manifest.checklist_item(arg) else {
                         return false;
                     };
-                    (item.tour_id.clone(), item.action_id.clone(), item.panel_id.clone())
+                    (
+                        item.tour_id.clone(),
+                        item.action_id.clone(),
+                        item.panel_id.clone(),
+                    )
                 };
                 if let Some(tour) = tour {
                     self.handle_event("start-tour", &tour)
@@ -1479,7 +1497,10 @@ impl GuideController {
             "set-active-panel" => {
                 let window = {
                     let state = self.state.borrow();
-                    state.event_window.clone().unwrap_or_else(|| state.default_window_id.clone())
+                    state
+                        .event_window
+                        .clone()
+                        .unwrap_or_else(|| state.default_window_id.clone())
                 };
                 self.set_active_panel(&window, arg);
                 true
@@ -1508,7 +1529,10 @@ impl GuideState {
 
     fn active_step(&self) -> Option<&super::manifest::TourStepSpec> {
         let active = self.active_tour.as_ref()?;
-        self.manifest.tour(&active.tour_id)?.steps.get(active.step_index)
+        self.manifest
+            .tour(&active.tour_id)?
+            .steps
+            .get(active.step_index)
     }
 
     /// The panel that holds the spotlight's target, as the manifest places it.
@@ -1537,9 +1561,7 @@ impl GuideState {
         let (Some(panel_id), Some(dock)) = (panel_id, self.docks.get(&rect.window_id)) else {
             return Some(rect.clone());
         };
-        let Some(area) = dock.panel_window_rect(panel_id) else {
-            return None;
-        };
+        let area = dock.panel_window_rect(panel_id)?;
         let (left, top) = (rect.x.max(area.0), rect.y.max(area.1));
         let right = (rect.x + rect.width).min(area.0 + area.2);
         let bottom = (rect.y + rect.height).min(area.1 + area.3);
@@ -1588,8 +1610,11 @@ impl GuideState {
             return None;
         }
         let step = self.active_step()?;
-        let (anchor, panel, skip) =
-            (step.anchor_id.clone(), step.panel_id.clone(), step.skip_if_unmounted);
+        let (anchor, panel, skip) = (
+            step.anchor_id.clone(),
+            step.panel_id.clone(),
+            step.skip_if_unmounted,
+        );
         if self.is_step_mountable(anchor.as_deref(), panel.as_deref(), skip) {
             return None;
         }
@@ -1660,8 +1685,7 @@ impl GuideState {
 
     fn find_next_mountable(&self, tour_id: &str, start_index: usize) -> Option<usize> {
         let tour = self.manifest.tour(tour_id)?;
-        for idx in start_index..tour.steps.len() {
-            let step = &tour.steps[idx];
+        for (idx, step) in tour.steps.iter().enumerate().skip(start_index) {
             if self.is_step_mountable(
                 step.anchor_id.as_deref(),
                 step.panel_id.as_deref(),
@@ -1968,8 +1992,8 @@ impl GuideState {
         let can_back = self
             .find_prev_mountable(&active.tour_id, active.step_index)
             .is_some();
-        let can_next = step.kind != StepKind::Check
-            || active.completed_steps.contains(&active.step_index);
+        let can_next =
+            step.kind != StepKind::Check || active.completed_steps.contains(&active.step_index);
 
         GuideSpotlightView {
             active: true,
@@ -2024,8 +2048,7 @@ impl GuideState {
             {
                 continue;
             }
-            let Some(rect) = self.find_target(&beacon.anchor_id, beacon.panel_id.as_deref())
-            else {
+            let Some(rect) = self.find_target(&beacon.anchor_id, beacon.panel_id.as_deref()) else {
                 continue;
             };
             out.push(GuideBeaconView {
@@ -2118,7 +2141,13 @@ impl GuideState {
                     tours,
                 )
             } else {
-                (String::new(), String::new(), Vec::new(), Vec::new(), Vec::new())
+                (
+                    String::new(),
+                    String::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                )
             };
 
         let search_trimmed = self.search_query.trim();

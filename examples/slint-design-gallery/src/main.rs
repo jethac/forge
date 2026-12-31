@@ -10,8 +10,8 @@
 
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use slint::ComponentHandle;
 use jethac_forge_slint::{ShellWindow, ThemeName};
+use slint::ComponentHandle;
 
 slint::include_modules!();
 jethac_forge_slint::shell_window!(GalleryWindow);

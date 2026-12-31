@@ -260,7 +260,9 @@ pub struct ActionGate {
 
 impl fmt::Debug for ActionGate {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ActionGate").field("key", &self.key).finish_non_exhaustive()
+        f.debug_struct("ActionGate")
+            .field("key", &self.key)
+            .finish_non_exhaustive()
     }
 }
 

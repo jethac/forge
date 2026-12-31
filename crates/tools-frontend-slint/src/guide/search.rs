@@ -66,13 +66,7 @@ pub fn search_manifest(
     for topic in &manifest.topics {
         let question = topic.question.resolve(locale);
         let answer = topic.answer.resolve(locale);
-        let mut score = score_entry(
-            &query_lower,
-            &tokens,
-            &topic.terms,
-            &[question],
-            &[answer],
-        );
+        let mut score = score_entry(&query_lower, &tokens, &topic.terms, &[question], &[answer]);
         if score > 0 {
             score += role_boost(&topic.role_ids, active_role_id);
             hits.push(SearchHit {
@@ -259,18 +253,9 @@ fn score_entry(
         score += 15;
     }
 
-    let term_tokens: Vec<String> = lower_terms
-        .iter()
-        .flat_map(|t| tokenize(t))
-        .collect();
-    let title_tokens: Vec<String> = lower_titles
-        .iter()
-        .flat_map(|t| tokenize(t))
-        .collect();
-    let body_tokens: Vec<String> = lower_bodies
-        .iter()
-        .flat_map(|b| tokenize(b))
-        .collect();
+    let term_tokens: Vec<String> = lower_terms.iter().flat_map(|t| tokenize(t)).collect();
+    let title_tokens: Vec<String> = lower_titles.iter().flat_map(|t| tokenize(t)).collect();
+    let body_tokens: Vec<String> = lower_bodies.iter().flat_map(|b| tokenize(b)).collect();
 
     let mut matched_tokens = 0usize;
     for q in tokens {
