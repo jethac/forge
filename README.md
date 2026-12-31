@@ -72,7 +72,7 @@ An in-app guide for desktop tools built on `jethac-forge-slint`: onboarding, lea
 | **Declarative manifest** | Roles, welcome, checklist, tours, per-panel help, topics, beacons, shortcuts and empty states as data, with localized text and a locale fallback chain |
 | **`GuideAnchor`** | Layout-transparent wrapper that reports a control's geometry per window, so tours and "Show me" can target it, including in secondary native windows |
 | **Spotlight tours** | Learn by doing: action steps advance when the user does the thing. Follow-along and *teach-checking* steps. The card **never covers the subject** and never traps focus |
-| **Practice mode** | A discardable sandbox via your `PracticeHook`: long or destructive actions are blocked, changes are dropped on exit |
+| **Practice mode** | A discardable sandbox: the actions your `PracticeHook` names are blocked in every window, and leaving restores the dock layout and whatever your `PracticeHook` snapshotted |
 | **Event-driven checklist** | Items complete from real app events, actions or panel visits, not manual ticking (manual items exist as a fallback) |
 | **`?` help drawer** | Per-panel purpose, common tasks with *Show me*, panel and global shortcuts, related tours |
 | **Guide Hub** | Offline search over tour/topic `terms`, Topics ("how do I...?") with *Show me*, Tours, Tasks, Shortcuts |
@@ -80,21 +80,41 @@ An in-app guide for desktop tools built on `jethac-forge-slint`: onboarding, lea
 | **Beacons** | Dismissable pulsing markers shown on a condition. The permanent docking hint migrated out of the chrome into a beacon (the inline hint hides when the Guide is available) |
 | **Honest empty states** | `not_configured`, `no_data_yet`, `filtered_empty`, `permission_limited`: each says what is true and offers a next step via `HonestEmptyState` |
 | **Private progress** | Persisted in a private `forge.guide` namespace of the app's `PreferenceStore`, separate from user settings. Reset leaves unrelated prefs alone |
-| **Tours are tests** | `check_coverage` and `run_tour_headless` verify every anchor, action, panel, layout and reference, and run tours without a window |
+| **Tours are tests** | `CoverageEnv::from_live` reads the anchors, actions, panels and layouts from your launched app, so renaming a control fails `check_coverage`. `run_tour_headless` checks a tour's logic without a window |
 
 ```mermaid
 flowchart LR
   Manifest["guide-manifest.json"] --> Controller["GuideController (pure Rust)"]
   Anchors["GuideAnchor geometry"] --> Controller
-  Events["App actions and events"] --> Controller
+  Actions["Command catalogue: actions"] --> Controller
+  Events["App: record_event"] --> Controller
   Controller -- "publish(GuideView)" --> Shell["ShellGuide global (Slint)"]
   Shell -- "event(kind, arg)" --> Controller
   Controller --> Prefs["PreferenceStore: forge.guide"]
-  Manifest --> Gate["check_coverage + run_tour_headless"]
+  Manifest --> Gate["check_coverage"]
+  App["Launched app"] -- "CoverageEnv::from_live" --> Gate
 ```
 
-> [!TIP]
-> Wire the Guide Kit into any generated window with `jethac_forge_slint::guide_window!(AppWindow);`, then call `jethac_forge_slint::install_guide(&window, "main", manifest, store)` (and `attach_guide_window` for secondary native windows). See [`examples/slint-shell`](examples/slint-shell/src/main.rs) and [`examples/slint-shell/guide-manifest.json`](examples/slint-shell/guide-manifest.json) for a full working example.
+Wiring it up is one call per window. The shell then feeds the guide by itself: every action run from a menu, the palette, a shortcut or a button that calls `ShellCommands.invoke`, the panel in use, the window's size and its anchors.
+
+```rust
+jethac_forge_slint::guide_window!(AppWindow);
+
+// After set_commands and install_dock:
+let guide = jethac_forge_slint::install_guide(&window, "main", manifest, Some(store));
+guide.attach_dock("main", &dock);                 // role layouts, hidden tabs, practice restore
+guide.add_role_layout("review", review_layout()); // a role's layout_id
+guide.set_practice_hook(hook);                    // snapshot and restore your own state
+
+// When something the manifest waits for has happened:
+guide.record_event("app.exported");
+
+// Each further native window:
+jethac_forge_slint::attach_guide_window(&other, "second", &guide);
+guide.attach_dock("second", &other_dock);
+```
+
+A tour with `practice_allowed` always runs in practice mode, whichever button starts it. The actions your `PracticeHook` blocks are stopped wherever they are run from, as long as they go through the command catalogue. A button that does its work directly in a `clicked` handler bypasses the catalogue, so call `ShellCommands.invoke("your.action")` there instead. [`examples/slint-shell`](examples/slint-shell/README.md) is a complete working app.
 
 ## Quickstart
 
@@ -129,7 +149,7 @@ fn main() {
 
 ```slint
 import { WorkspaceShell, Panel, Label, GuideAnchor } from "@forge";
-export { Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame, ShellGuide } from "@forge";
+export { Theme, ShellRuntime, ShellCommands, ShellToasts, ShellSettings, ShellAction, MenuItemKind, MenuEntry, MenuNode, MenuDefinition, ToastEntry, ToastKind, SettingFieldView, SettingKind, SettingsSection, SelectOption, ShellDock, DockPanelView, DockTab, DockSeparatorView, ShellViewports, ViewportFrame, GuideEmptyKind, GuideEmptyStateView, GuideStepKind, GuideCardSide, GuideShortcut, GuideRoleOption, GuideChecklistItem, GuideTourSummary, GuideTopicItem, GuideHelpTask, GuideBeaconView, GuideSpotlightView, ShellGuide } from "@forge";
 
 export component AppWindow inherits WorkspaceShell {
     title-text: "My tool";
@@ -207,6 +227,7 @@ cargo test --workspace --locked
 # Slint workspace (a different lockfile and workspace root)
 cargo +stable test --manifest-path crates/tools-frontend-slint/Cargo.toml --workspace --locked
 cargo +stable test --manifest-path crates/tools-frontend-slint/Cargo.toml --test guide    # Guide Kit engine + schema
+cargo +stable test --manifest-path crates/tools-frontend-slint/Cargo.toml -p slint-shell-example    # Guide Kit in the running example: coverage, real input, light and dark renders
 
 # Run the example / take a screenshot (add --dark for the dark theme)
 cargo run --manifest-path crates/tools-frontend-slint/Cargo.toml -p slint-shell-example
@@ -248,8 +269,8 @@ Renaming a retained name breaks binary compatibility or SHA-256-pinned release m
 
 1. Write a manifest matching [`guide-manifest.schema.json`](schemas/guide/guide-manifest.schema.json) (`schema_version: 1`; see `sample_manifest()` in [`tests/guide.rs`](crates/tools-frontend-slint/tests/guide.rs) for a complete one).
 2. Wrap each targetable control in `GuideAnchor { anchor-id: "..."; label: "..."; }`.
-3. In a test, build a `CoverageEnv` (anchor, action, panel and layout IDs, plus `fresh_launch_anchors`) and assert `check_coverage(&manifest, &env).is_ok()`; run each tour with `run_tour_headless`.
-4. Construct `GuideController::with_persistence(...)` or `::new(manifest, sink)`, give it `set_action_callback`, `set_role_layout_callback` and a `PracticeHook`, and call `record_action` / `record_event` from the app so checklist items and `advance_on_*` steps complete.
+3. Wire it with `install_guide`, `attach_dock`, `add_role_layout`, `set_practice_hook` and `record_event`, as shown under [Guide Kit](#guide-kit). Actions in the command catalogue are recorded for you; don't call `record_action` for them.
+4. In a test, launch the app on the headless backend, build the inventory with `CoverageEnv::from_live(&guide, &commands, APP_EVENTS)` and assert `check_coverage(&manifest, &env).is_ok()`. **Don't type anchor lists by hand**: a hand-written list still passes after a control is renamed. Then carry out each tour with input events. Copy [`examples/slint-shell/tests`](examples/slint-shell/tests).
 
 ## Docs map
 

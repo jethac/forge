@@ -243,6 +243,29 @@ host.open_main()?;
 slint::run_event_loop()?;
 ```
 
+### Guide Kit
+
+`install_guide(&window, id, manifest, store)` opens the in-app guide in a
+window, and `attach_guide_window` adds each further one; both need
+`guide_window!(AppWindow)`. Call them after `set_commands`. From then on the
+window reports its own size, anchors, active panel and every action run through
+its command catalogue. The application adds what only it knows:
+
+| Call | For |
+| --- | --- |
+| `attach_dock(id, &dock)` | Role layouts, bringing a step's hidden panel forward, restoring the layout after practice |
+| `add_role_layout(layout_id, layout)` | The layout a role selects |
+| `record_event(event_id)` | Things that happened in the app, such as a finished export. The shell records `SHELL_EVENTS` itself |
+| `set_practice_hook(hook)` | Snapshot and restore of application state around practice |
+
+A tour with `practice_allowed` always runs in practice, whichever button starts
+it. Until it ends, the actions your hook's `is_action_blocked` names do nothing
+in any window and the banner says why. Only actions run through the catalogue can be blocked:
+have buttons call `ShellCommands.invoke(id)`.
+
+`HonestEmptyState { panel-id; kind; }` takes its text and button from the
+manifest. Set `compact: true` in short panels so that the button stays in view.
+
 ### GPU device and viewports
 
 The host creates the wgpu 30 instance, adapter, device and queue
